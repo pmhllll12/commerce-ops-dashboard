@@ -92,11 +92,10 @@ def analyze(text: str, kind: str) -> tuple[Analysis, str]:
             result, name = _rule_based(text, kind), "rules(fallback)"
     else:
         result, name = _rule_based(text, kind), "rules"
-    # 모델이 놓친 주문번호는 정규식으로 보강
-    if not result.order_id:
-        m = ORDER_ID_RE.search(text)
-        if m:
-            result.order_id = m.group(0).upper()
+    # 주문번호는 본문 정규식 결과를 우선하고, 본문에 없을 때만 모델 값을 쓴다
+    m = ORDER_ID_RE.search(text)
+    if m:
+        result.order_id = m.group(0).upper()
     elif result.order_id:
         result.order_id = result.order_id.upper()
     result.urgency = max(1, min(5, result.urgency))
