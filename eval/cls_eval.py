@@ -58,20 +58,32 @@ def metrics(results):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     c.add_common_args(ap, "eval/data/commerce_cls_eval.jsonl")
+    ap.add_argument("--variant", help="eval/cls_variants.py 의 프롬프트 변형 이름 (예: A0). 생략하면 서비스 classify()")
     a = ap.parse_args()
     c.check_analyzer(a.analyzer)
+    predict = make_predict(a.analyzer)
+    if a.variant:
+        import cls_variants
+
+        predict = cls_variants.make_predict(a.variant)
+        if a.version == "v1":
+            a.version = a.variant
+        a.note = a.note or cls_variants.VARIANTS[a.variant][0]
 
     items = c.load_jsonl(a.data)[: a.limit]
     model = c.llm.MODEL if a.analyzer == "llm" else "rules"
     print(f"{len(items)}문항 분류 평가 ({model}, workers={a.workers})")
-    results = c.run_parallel(items, make_predict(a.analyzer), a.workers)
+    results = c.run_parallel(items, predict, a.workers)
     m = metrics(results)
     exp, out = c.new_run_dir("cls", a.version)
 
     c.write_csv(out / "predictions.csv",
-                ["id", "difficulty", "question", "gold", "pred", "correct", "confidence", "reason", "confusable", "ms", "error"],
+                ["id", "difficulty", "question", "gold", "pred", "correct", "confidence", "votes", "reason", "confusable",
+                 "review", "ms", "error"],
                 [[r["id"], r.get("difficulty", ""), r["question"], r["gold"], r["label"], r["correct"],
-                  (r["pred"] or {}).get("confidence", ""), (r["pred"] or {}).get("reason", ""),
+                  (r["pred"] or {}).get("confidence", ""), (r["pred"] or {}).get("votes", ""),
+                  (r["pred"] or {}).get("reason") or (r["pred"] or {}).get("decision", ""), r.get("confusable", ""),
+                  r.get("review", ""),
                   r.get("confusable", ""), r["ms"], r["error"]] for r in results])
     header = ["정답\\예측"] + m["cols"] + ["합계"]
     rows = [[g] + [m["conf"][g][p] for p in m["cols"]] + [sum(m["conf"][g].values())] for g in c.LABELS]

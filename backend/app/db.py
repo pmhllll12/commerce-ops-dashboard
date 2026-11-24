@@ -64,4 +64,7 @@ def row_to_item(row: sqlite3.Row) -> dict:
     for k in ("scoring", "priority_detail", "answer"):
         d[k] = json.loads(d[k]) if d.get(k) else None
     d["analyzed"] = bool(d["analyzed"])
+    # 분류 확신도가 "높음"이 아니면 상담원 확인 대상 (평가: 높음 99.8%, 보통 89%, 낮음 0% 정확)
+    conf = ((d["extracted"] or {}).get("classification") or {}).get("confidence")
+    d["review_needed"] = d["analyzed"] and conf != "높음"
     return d
