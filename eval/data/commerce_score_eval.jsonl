@@ -1,0 +1,48 @@
+{"id": "S001", "question": "[1:1문의] 이 패딩 세탁기 돌려도 되나요?", "gold": {"money": 0, "time": 0, "emotion": 0, "risk": 0}, "difficulty": "easy", "note": "사용법 문의"}
+{"id": "S002", "question": "[상품리뷰] 포장도 꼼꼼하고 너무 좋아요. 다음에 또 살게요!", "gold": {"money": 0, "time": 0, "emotion": 0, "risk": 0}, "difficulty": "easy", "note": "칭찬"}
+{"id": "S003", "question": "[1:1문의] 블랙 텀블러 재입고 언제 되나요?", "gold": {"money": 0, "time": 0, "emotion": 0, "risk": 0}, "difficulty": "easy", "note": "재입고 문의"}
+{"id": "S004", "question": "[1:1문의] 오프라인 매장도 있나요? 직접 보고 사고 싶어서요.", "gold": {"money": 0, "time": 0, "emotion": 0, "risk": 0}, "difficulty": "easy", "note": "일반 문의"}
+{"id": "S005", "question": "[1:1문의] 문제 해결해 주셔서 잘 받았어요. 감사합니다.", "gold": {"money": 0, "time": 0, "emotion": 0, "risk": 0}, "difficulty": "easy", "note": "감사"}
+{"id": "S006", "question": "[상품리뷰] 처음엔 배송이 늦어서 걱정했는데 받아보니 품질이 너무 좋아서 다 용서됩니다.", "gold": {"money": 0, "time": 0, "emotion": 0, "risk": 0}, "difficulty": "medium", "note": "과거 불만은 해소, 최종 만족"}
+{"id": "S007", "question": "[1:1문의] 영수증 발급이 가능한가요? 현금영수증으로 부탁드려요.", "gold": {"money": 0, "time": 1, "emotion": 0, "risk": 0}, "difficulty": "easy", "note": "서류 요청, 며칠 내"}
+{"id": "S008", "question": "[1:1문의] 세금계산서 발행 부탁드립니다. 사업자번호는 따로 보내드릴게요.", "gold": {"money": 0, "time": 1, "emotion": 0, "risk": 0}, "difficulty": "easy", "note": "서류 요청"}
+{"id": "S009", "question": "[1:1문의] 단체 주문으로 50개 가능한가요? 견적 부탁드려요.", "gold": {"money": 0, "time": 1, "emotion": 0, "risk": 0}, "difficulty": "easy", "note": "대량 견적 문의"}
+{"id": "S010", "question": "[1:1문의] 비밀번호 변경이 안 돼요. 계속 오류가 나요.", "gold": {"money": 0, "time": 1, "emotion": 1, "risk": 0}, "difficulty": "easy", "note": "사이트 오류, 가벼운 불편"}
+{"id": "S011", "question": "[1:1문의] 쿠폰 적용이 안 돼서 3천 원을 더 결제했어요. 확인 부탁드려요.", "gold": {"money": 1, "time": 1, "emotion": 1, "risk": 0}, "difficulty": "easy", "note": "소액 쿠폰 차이"}
+{"id": "S012", "question": "[1:1문의] 적립금 500원이 반영이 안 됐어요.", "gold": {"money": 1, "time": 1, "emotion": 0, "risk": 0}, "difficulty": "easy", "note": "소액 적립금"}
+{"id": "S013", "question": "[1:1문의] 환불은 됐는데 쿠폰이 같이 사라졌어요. 쿠폰 복구 가능한가요?", "gold": {"money": 1, "time": 1, "emotion": 1, "risk": 0}, "difficulty": "medium", "note": "쿠폰 복구 소액"}
+{"id": "S014", "question": "[1:1문의] 환불받은 금액이 4,000원 모자라요. 배송비 차감 설명 부탁드립니다.", "gold": {"money": 1, "time": 1, "emotion": 1, "risk": 0}, "difficulty": "medium", "note": "소액 차이"}
+{"id": "S015", "question": "[1:1문의] 어제 산 패딩이 오늘 2만 원 더 싸졌네요. 차액 환급 안 되나요?", "gold": {"money": 1, "time": 1, "emotion": 1, "risk": 0}, "difficulty": "hard", "note": "가격 보장 차액"}
+{"id": "S016", "question": "[1:1문의] 주문한 지 5일 됐는데 아직 배송 준비중이에요. 언제 출고되나요?", "gold": {"money": 0, "time": 2, "emotion": 1, "risk": 0}, "difficulty": "easy", "note": "배송 지연"}
+{"id": "S017", "question": "[1:1문의] 송장번호 조회하면 이틀째 같은 터미널에 머물러 있어요.", "gold": {"money": 0, "time": 2, "emotion": 1, "risk": 0}, "difficulty": "easy", "note": "배송 지연"}
+{"id": "S018", "question": "[1:1문의] 배송지를 회사로 바꾸고 싶은데 아직 출고 전이면 변경 가능할까요?", "gold": {"money": 0, "time": 3, "emotion": 0, "risk": 0}, "difficulty": "easy", "note": "출고 전 배송지 변경 = time 3"}
+{"id": "S019", "question": "[1:1문의] 어제 주문했는데 주소를 잘못 적었어요! 아직 출고 안 됐으면 급히 수정 부탁드립니다.", "gold": {"money": 0, "time": 3, "emotion": 1, "risk": 0}, "difficulty": "easy", "note": "출고 전 배송지 변경"}
+{"id": "S020", "question": "[1:1문의] 출고 전이면 주문 취소해 주세요. 오늘 안에 안 되면 곤란해요.", "gold": {"money": 1, "time": 3, "emotion": 1, "risk": 0}, "difficulty": "medium", "note": "출고 전 취소"}
+{"id": "S021", "question": "[1:1문의] 선물로 보낼 건데 내일모레가 생일이에요. 오늘 출고 가능한가요?", "gold": {"money": 0, "time": 3, "emotion": 0, "risk": 0}, "difficulty": "medium", "note": "행사 날짜 임박"}
+{"id": "S022", "question": "[1:1문의] 결혼식 때 쓸 가방인데 토요일까지 못 받으면 의미가 없어요. 아직 안 왔어요.", "gold": {"money": 0, "time": 3, "emotion": 2, "risk": 0}, "difficulty": "hard", "note": "행사 임박 + 배송 지연"}
+{"id": "S023", "question": "[1:1문의] 쿠폰 사용기한이 오늘까지인데 장바구니에서 적용이 안 돼요.", "gold": {"money": 1, "time": 3, "emotion": 1, "risk": 0}, "difficulty": "hard", "note": "쿠폰 만료 임박"}
+{"id": "S024", "question": "[1:1문의] 방금 결제했는데 상품 하나를 빼먹었어요. 같은 주문에 추가해 주세요.", "gold": {"money": 0, "time": 2, "emotion": 0, "risk": 0}, "difficulty": "hard", "note": "출고 전 주문 수정"}
+{"id": "S025", "question": "[1:1문의] 감귤 선물용인데 가격표 빼고 보내줄 수 있나요?", "gold": {"money": 0, "time": 2, "emotion": 0, "risk": 0}, "difficulty": "hard", "note": "출고 시 요청"}
+{"id": "S026", "question": "[1:1문의] 샌들 사이즈가 커서 한 치수 작은 걸로 교환하고 싶어요. 반품 기한 내예요.", "gold": {"money": 0, "time": 1, "emotion": 0, "risk": 0}, "difficulty": "medium", "note": "단순변심 교환"}
+{"id": "S027", "question": "[1:1문의] 주문 취소하고 싶은데 이미 배송을 시작했다고 나와요. 어떻게 하죠?", "gold": {"money": 1, "time": 2, "emotion": 1, "risk": 0}, "difficulty": "hard", "note": "배송 시작 후 취소"}
+{"id": "S028", "question": "[1:1문의] 같은 금액 18,900원이 카드에서 두 번 빠져나갔어요. 확인 부탁드려요.", "gold": {"money": 3, "time": 2, "emotion": 1, "risk": 0}, "difficulty": "medium", "note": "중복 결제"}
+{"id": "S029", "question": "[1:1문의] 결제 오류로 주문 실패라는데 카드 승인은 됐어요. 주문 내역이 없어요.", "gold": {"money": 3, "time": 2, "emotion": 1, "risk": 0}, "difficulty": "medium", "note": "결제됐는데 주문 없음"}
+{"id": "S030", "question": "[1:1문의] 반품 보낸 지 일주일인데 환불이 아직 안 들어왔어요.", "gold": {"money": 2, "time": 2, "emotion": 2, "risk": 0}, "difficulty": "medium", "note": "환불 지연"}
+{"id": "S031", "question": "[1:1문의] 전원이 안 켜져요. 초기불량 같아요. 교환해 주세요.", "gold": {"money": 2, "time": 1, "emotion": 1, "risk": 0}, "difficulty": "easy", "note": "초기불량, 금액 전체 걸림"}
+{"id": "S032", "question": "[1:1문의] 로봇청소기가 작동 3일 만에 고장 났어요. 환불해 주세요. 정말 화가 나네요.", "gold": {"money": 2, "time": 1, "emotion": 2, "risk": 0}, "difficulty": "medium", "note": "고장+강한 불만"}
+{"id": "S033", "question": "[1:1문의] 귤 상자를 열어보니 절반이 곰팡이 핀 상태예요. 사진 보냈어요. 환불해 주세요.", "gold": {"money": 2, "time": 2, "emotion": 1, "risk": 2}, "difficulty": "medium", "note": "신선식품 변질, 접수 기한"}
+{"id": "S034", "question": "[1:1문의] 이번이 세 번째 문의인데 아무도 답을 안 주네요. 환불 언제 해줄 건가요?", "gold": {"money": 2, "time": 2, "emotion": 2, "risk": 0}, "difficulty": "medium", "note": "재문의"}
+{"id": "S035", "question": "[1:1문의] 한 달째 상품이 안 와요. 계속 이러면 소비자원에 신고하고 탈퇴하겠습니다.", "gold": {"money": 2, "time": 2, "emotion": 3, "risk": 0}, "difficulty": "easy", "note": "소비자원·탈퇴 언급"}
+{"id": "S036", "question": "[1:1문의] 환불 요청한 지 2주 지났는데 입금이 안 돼요. 네 번째 문의예요. 계속 이러면 신고합니다.", "gold": {"money": 2, "time": 2, "emotion": 3, "risk": 0}, "difficulty": "easy", "note": "재문의+신고 언급"}
+{"id": "S037", "question": "[1:1문의] 이런 쓰레기 같은 서비스는 처음이네요. 다시는 안 삽니다. 환불해 주세요.", "gold": {"money": 2, "time": 1, "emotion": 3, "risk": 0}, "difficulty": "medium", "note": "욕설+재구매 거부"}
+{"id": "S038", "question": "[1:1문의] 이어폰을 충전하는데 연기가 나고 엄청 뜨거워졌어요! 교환해 주세요.", "gold": {"money": 2, "time": 3, "emotion": 2, "risk": 3}, "difficulty": "medium", "note": "발열·연기"}
+{"id": "S039", "question": "[1:1문의] 믹서기 칼날이 헐거워져 돌리다가 빠졌어요. 다칠 뻔했어요. 교환 원합니다.", "gold": {"money": 2, "time": 2, "emotion": 2, "risk": 3}, "difficulty": "hard", "note": "안전 사안 아차사고"}
+{"id": "S040", "question": "[1:1문의] 이 제품 같은 증상이 많던데 제 것도 배터리가 부풀어 올랐어요.", "gold": {"money": 2, "time": 3, "emotion": 2, "risk": 3}, "difficulty": "hard", "note": "다수 고객 + 안전"}
+{"id": "S041", "question": "[상품리뷰] 충전하다가 불꽃이 튀었어요. 화재 날 뻔했습니다. 다른 분들 조심하세요.", "gold": {"money": 2, "time": 3, "emotion": 2, "risk": 3}, "difficulty": "medium", "note": "안전 사안 공개 글"}
+{"id": "S042", "question": "[상품리뷰] 아이 장난감에 날카로운 부분이 있어서 아이가 손을 베었어요.", "gold": {"money": 2, "time": 2, "emotion": 2, "risk": 3}, "difficulty": "medium", "note": "신체 상해"}
+{"id": "S043", "question": "[상품리뷰] 이 샴푸 쓰고 두피에 발진이 났어요. 병원 다녀왔습니다.", "gold": {"money": 2, "time": 2, "emotion": 2, "risk": 3}, "difficulty": "hard", "note": "신체 상해"}
+{"id": "S044", "question": "[상품리뷰] 과자에서 벌레가 나왔어요. 아이가 먹을 뻔했습니다.", "gold": {"money": 2, "time": 2, "emotion": 2, "risk": 2}, "difficulty": "hard", "note": "위생 문제"}
+{"id": "S045", "question": "[상품리뷰] 배송이 일주일이나 걸렸어요. 별 하나입니다.", "gold": {"money": 0, "time": 1, "emotion": 2, "risk": 1}, "difficulty": "medium", "note": "배송 불만 리뷰"}
+{"id": "S046", "question": "[상품리뷰] 색상이 사진이랑 완전 달라요. 실망입니다.", "gold": {"money": 0, "time": 1, "emotion": 1, "risk": 1}, "difficulty": "easy", "note": "가벼운 불만 리뷰"}
+{"id": "S047", "question": "[상품리뷰] 같은 상품 3개를 샀는데 3개 다 포장이 찢겨서 왔어요.", "gold": {"money": 1, "time": 1, "emotion": 2, "risk": 1}, "difficulty": "hard", "note": "포장 파손 리뷰"}
+{"id": "S048", "question": "[상품리뷰] 이 가게 정말 최악이에요. 다들 사지 마세요. 사기꾼들!", "gold": {"money": 0, "time": 1, "emotion": 3, "risk": 1}, "difficulty": "medium", "note": "욕설 리뷰"}

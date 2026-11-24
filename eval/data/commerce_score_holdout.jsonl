@@ -1,0 +1,16 @@
+{"id": "T001", "question": "[1:1문의] 이 제품 보증기간이 얼마나 되나요?", "gold": {"money": 0, "time": 0, "emotion": 0, "risk": 0}, "difficulty": "easy", "note": "상품문의"}
+{"id": "T002", "question": "[상품리뷰] 향도 좋고 피부에도 잘 맞아요. 강추합니다!", "gold": {"money": 0, "time": 0, "emotion": 0, "risk": 0}, "difficulty": "easy", "note": "칭찬"}
+{"id": "T003", "question": "[1:1문의] 현금영수증 번호를 잘못 입력했어요. 다시 발급 가능한가요?", "gold": {"money": 0, "time": 1, "emotion": 0, "risk": 0}, "difficulty": "easy", "note": "서류 요청"}
+{"id": "T004", "question": "[1:1문의] 대량 구매(100개) 견적 부탁드려요.", "gold": {"money": 0, "time": 1, "emotion": 0, "risk": 0}, "difficulty": "easy", "note": "견적 문의"}
+{"id": "T005", "question": "[1:1문의] 쿠폰 5천 원이 사용 처리됐는데 주문이 취소됐어요. 쿠폰을 돌려주세요.", "gold": {"money": 1, "time": 1, "emotion": 1, "risk": 0}, "difficulty": "medium", "note": "소액 쿠폰"}
+{"id": "T006", "question": "[1:1문의] 결제 승인 문자는 왔는데 마이페이지에 주문 내역이 없어요.", "gold": {"money": 3, "time": 2, "emotion": 1, "risk": 0}, "difficulty": "medium", "note": "결제됐는데 주문 없음"}
+{"id": "T007", "question": "[1:1문의] 주문한 지 6일째인데 아직 상품 준비중이에요. 언제 출고되나요?", "gold": {"money": 0, "time": 2, "emotion": 1, "risk": 0}, "difficulty": "easy", "note": "배송 지연"}
+{"id": "T008", "question": "[1:1문의] 지금 출고 전이면 배송지에 아파트 호수를 추가하고 싶어요. 오늘 안에 부탁드려요.", "gold": {"money": 0, "time": 3, "emotion": 0, "risk": 0}, "difficulty": "easy", "note": "출고 전 배송지 변경"}
+{"id": "T009", "question": "[1:1문의] TV가 설치 첫날부터 화면이 깜빡여요. 환불해 주세요.", "gold": {"money": 2, "time": 1, "emotion": 1, "risk": 0}, "difficulty": "medium", "note": "불량, 금액 전체"}
+{"id": "T010", "question": "[1:1문의] 이게 네 번째 문의인데도 환불이 안 되고 있어요. 한 달째예요.", "gold": {"money": 2, "time": 2, "emotion": 2, "risk": 0}, "difficulty": "medium", "note": "환불 지연 + 재문의"}
+{"id": "T011", "question": "[1:1문의] 소비자원에 신고하겠습니다. 한 달째 상품이 안 와요.", "gold": {"money": 2, "time": 2, "emotion": 3, "risk": 0}, "difficulty": "easy", "note": "신고 언급"}
+{"id": "T012", "question": "[상품리뷰] 이어폰 충전 케이스가 뜨거워지고 냄새가 나요. 불날까 봐 무섭습니다.", "gold": {"money": 2, "time": 3, "emotion": 2, "risk": 3}, "difficulty": "medium", "note": "진행 중인 안전 위험"}
+{"id": "T013", "question": "[상품리뷰] 아이가 이 인형의 눈을 떼서 삼킬 뻔했어요.", "gold": {"money": 2, "time": 2, "emotion": 2, "risk": 3}, "difficulty": "hard", "note": "아차사고, risk 3 / time 2"}
+{"id": "T014", "question": "[상품리뷰] 배송이 열흘이나 걸렸어요. 별점 1점입니다.", "gold": {"money": 0, "time": 1, "emotion": 2, "risk": 1}, "difficulty": "medium", "note": "배송 불만 리뷰"}
+{"id": "T015", "question": "[상품리뷰] 사이즈가 좀 작아요. 아쉽네요.", "gold": {"money": 0, "time": 1, "emotion": 1, "risk": 1}, "difficulty": "easy", "note": "가벼운 불만 리뷰"}
+{"id": "T016", "question": "[상품리뷰] 사기꾼들이네요. 다시는 안 삽니다.", "gold": {"money": 0, "time": 1, "emotion": 3, "risk": 1}, "difficulty": "medium", "note": "욕설+재구매 거부"}
