@@ -13,9 +13,32 @@ const SENT = { positive: "긍정", neutral: "중립", negative: "부정" };
 const KIND = { inquiry: "문의", review: "리뷰" };
 const STATUS = { open: "접수", in_progress: "처리중", resolved: "완료" };
 
-function scoreClass(s) {
-  if (s == null) return "";
-  return s >= 70 ? "hi" : s >= 45 ? "mid" : "lo";
+const LEVEL_CLASS = { P1: "p1", P2: "p2", P3: "p3", P4: "p4" };
+const RUBRIC = { money: "금전 피해", time: "시간 민감도", emotion: "감정·이탈", risk: "안전·평판" };
+const CATEGORIES = ["배송", "취소·환불", "교환·반품", "불량·파손", "결제·쿠폰", "상품문의", "칭찬", "기타"];
+
+function Badge({ level }) {
+  return <span className={`badge ${LEVEL_CLASS[level] || ""}`}>{level || "–"}</span>;
+}
+
+function Rubric({ scoring, detail }) {
+  if (!scoring) return null;
+  return (
+    <>
+      <h4>우선순위 근거 {detail && <>(<Badge level={detail.level} /> 합계 {detail.total})</>}</h4>
+      <table className="mini">
+        <tbody>
+          {Object.entries(RUBRIC).map(([k, label]) => (
+            <tr key={k}><td>{label}</td><td><b>{scoring[k]?.score}</b>/3</td><td className="why">{scoring[k]?.reason}</td></tr>
+          ))}
+          <tr><td>루브릭 합계</td><td><b>{detail?.base}</b>/12</td><td></td></tr>
+          {(detail?.bonus || []).map((b, i) => (
+            <tr key={i}><td>가산점</td><td><b>+{b.points}</b></td><td className="why">{b.reason}</td></tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
 }
 
 function Stats({ stats, health }) {
@@ -23,7 +46,7 @@ function Stats({ stats, health }) {
   return (
     <div className="stats">
       <div className="card"><b>{stats.total}</b><span>전체</span></div>
-      <div className="card warn"><b>{stats.urgent}</b><span>긴급(70+)</span></div>
+      <div className="card warn"><b>{stats.urgent}</b><span>긴급(P1·P2)</span></div>
       <div className="card"><b>{stats.pending_analysis}</b><span>분석 대기</span></div>
       <div className="card wide">
         {Object.entries(stats.by_category).map(([k, v]) => (
@@ -69,6 +92,43 @@ function NewItem({ onCreated }) {
   );
 }
 
+function AnswerPanel({ item, onChanged }) {
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    try { await api(`/items/${item.id}/answer`, { method: "POST" }); onChanged(); }
+    catch (e) { alert(e.message); }
+    finally { setBusy(false); }
+  };
+  const ans = item.answer;
+  const r = ans?.result;
+  return (
+    <>
+      <h4>처리안 · 답변 초안</h4>
+      {r ? (
+        <div className="answer">
+          <dl>
+            <dt>대상 주문</dt><dd>{r.order_id || "특정 못 함"}</dd>
+            <dt>주문 요약</dt><dd>{r.order_summary}</dd>
+            <dt>처리 판단</dt><dd>{r.policy_check}</dd>
+            <dt>검토</dt><dd>{r.needs_human_review ? "상담원 판단 필요" : "바로 처리 가능"}</dd>
+          </dl>
+          <ol className="actions">{r.actions.map((a, i) => <li key={i}>{a}</li>)}</ol>
+          <p className="reply">{r.customer_reply}</p>
+          <small className="muted">
+            도구 호출: {ans.tool_calls.length ? ans.tool_calls.map((c) =>
+              `${c.name}(${Object.values(c.input).join(", ")})${c.is_error ? " 오류" : ""}`).join(" → ") : "없음"}
+            {" · "}{ans.analyzer} · {(ans.ms / 1000).toFixed(1)}초
+          </small>
+        </div>
+      ) : <p className="muted">아직 생성하지 않았습니다.</p>}
+      <button className="ghost" disabled={busy} onClick={run}>
+        {busy ? "생성 중…" : r ? "처리안 다시 생성" : "처리안 생성"}
+      </button>
+    </>
+  );
+}
+
 function Detail({ item, onChanged }) {
   if (!item) return <div className="panel muted">항목을 선택하세요.</div>;
   const ex = item.extracted || {};
@@ -77,17 +137,19 @@ function Detail({ item, onChanged }) {
     <div className="panel">
       <h3>#{item.id} {KIND[item.kind]} · {item.customer}</h3>
       <p className="text">{item.text}</p>
-      {item.analyzed ? (
+      {item.analyzed ? (<>
         <dl>
           <dt>요약</dt><dd>{item.summary}</dd>
           <dt>분류</dt><dd>{item.category}</dd>
           <dt>감정</dt><dd>{SENT[item.sentiment]}</dd>
-          <dt>긴급도</dt><dd>{item.urgency}/5 (우선순위 {item.priority_score})</dd>
+          <dt>우선순위</dt><dd><Badge level={item.priority_level} /> {item.priority_score}점</dd>
           <dt>요청 조치</dt><dd>{ex.requested_action || "-"}</dd>
           <dt>상품</dt><dd>{ex.product || "-"}</dd>
           <dt>분석기</dt><dd>{item.analyzer}</dd>
         </dl>
-      ) : (
+        <Rubric scoring={item.scoring} detail={item.priority_detail} />
+        <AnswerPanel item={item} onChanged={onChanged} />
+      </>) : (
         <button onClick={() => act(() => api(`/items/${item.id}/analyze`, { method: "POST" }))}>분석 실행</button>
       )}
       <h4>연결된 주문</h4>
@@ -143,7 +205,7 @@ export default function App() {
   const [stats, setStats] = useState(null);
   const [health, setHealth] = useState(null);
   const [selId, setSelId] = useState(null);
-  const [filter, setFilter] = useState({ kind: "", category: "" });
+  const [filter, setFilter] = useState({ kind: "", category: "", priority_level: "" });
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -151,6 +213,7 @@ export default function App() {
       const qs = new URLSearchParams();
       if (filter.kind) qs.set("kind", filter.kind);
       if (filter.category) qs.set("category", filter.category);
+      if (filter.priority_level) qs.set("priority_level", filter.priority_level);
       const [i, s, h] = await Promise.all([api(`/items?${qs}`), api("/stats"), api("/health")]);
       setItems(i); setStats(s); setHealth(h); setError("");
     } catch (e) {
@@ -162,7 +225,6 @@ export default function App() {
 
   const analyzeAll = async () => { await api("/analyze-pending", { method: "POST" }); load(); };
   const selected = items.find((i) => i.id === selId);
-  const categories = Object.keys(stats?.by_category || {});
 
   return (
     <div className="app">
@@ -180,15 +242,19 @@ export default function App() {
             </select>
             <select value={filter.category} onChange={(e) => setFilter({ ...filter, category: e.target.value })}>
               <option value="">전체 분류</option>
-              {categories.map((c) => <option key={c}>{c}</option>)}
+              {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+            </select>
+            <select value={filter.priority_level} onChange={(e) => setFilter({ ...filter, priority_level: e.target.value })}>
+              <option value="">전체 등급</option>
+              {["P1", "P2", "P3", "P4"].map((l) => <option key={l}>{l}</option>)}
             </select>
           </div>
           <table>
-            <thead><tr><th>점수</th><th>유형</th><th>분류</th><th>감정</th><th>요약</th><th>상태</th></tr></thead>
+            <thead><tr><th>등급</th><th>유형</th><th>분류</th><th>감정</th><th>요약</th><th>상태</th></tr></thead>
             <tbody>
               {items.map((i) => (
                 <tr key={i.id} className={i.id === selId ? "sel" : ""} onClick={() => setSelId(i.id)}>
-                  <td><span className={`score ${scoreClass(i.priority_score)}`}>{i.priority_score ?? "–"}</span></td>
+                  <td><Badge level={i.priority_level} /> <small className="muted">{i.priority_score ?? ""}</small></td>
                   <td>{KIND[i.kind]}</td>
                   <td>{i.category || "미분석"}</td>
                   <td>{i.sentiment ? SENT[i.sentiment] : "-"}</td>

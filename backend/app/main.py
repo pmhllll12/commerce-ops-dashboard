@@ -6,7 +6,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from . import llm
+from . import llm, priority
 from .db import connect, init_db, row_to_item
 from .seed import seed_if_empty
 
@@ -44,14 +44,23 @@ def _analyze_item(conn, item_id: int) -> dict:
     row = conn.execute("SELECT * FROM items WHERE id = ?", (item_id,)).fetchone()
     if not row:
         raise HTTPException(404, "item not found")
-    result, analyzer = llm.analyze(row["text"], row["kind"])
-    score = llm.priority_score(result, row["kind"])
+    result, analyzer = llm.analyze(row["text"], row["kind"], row["customer"])
+    detail = priority.compute(result.scoring, result.category, result.extraction,
+                              _get_order(conn, result.order_id))
     conn.execute(
         """UPDATE items SET analyzed=1, category=?, sentiment=?, urgency=?, priority_score=?,
-           order_id=?, extracted=?, summary=?, analyzer=? WHERE id=?""",
-        (result.category, result.sentiment, result.urgency, score, result.order_id,
-         json.dumps({"product": result.product, "requested_action": result.requested_action}, ensure_ascii=False),
-         result.summary, analyzer, item_id),
+           order_id=?, extracted=?, summary=?, analyzer=?, scoring=?, priority_level=?, priority_detail=?,
+           answer=NULL WHERE id=?""",
+        (result.category, result.sentiment, result.urgency, detail["total"], result.order_id,
+         json.dumps({"product": result.product, "requested_action": result.requested_action,
+                     "sentiment_detail": result.extraction.get("sentiment"),
+                     "churn_signal": result.extraction.get("churn_signal"),
+                     "missing_info": result.extraction.get("missing_info"),
+                     "classification": result.classification, "extraction": result.extraction,
+                     "steps": result.steps}, ensure_ascii=False),
+         result.summary, analyzer,
+         json.dumps(result.scoring, ensure_ascii=False), detail["level"],
+         json.dumps(detail, ensure_ascii=False), item_id),
     )
     return _with_order(conn, item_id)
 
@@ -64,8 +73,7 @@ def _with_order(conn, item_id: int) -> dict:
 
 @app.get("/api/health")
 def health():
-    import os
-    return {"ok": True, "llm": llm.MODEL if os.getenv("ANTHROPIC_API_KEY") else "rules (no API key)"}
+    return {"ok": True, "llm": llm.MODEL if llm.api_key() else "rules (no API key)"}
 
 
 @app.post("/api/items", status_code=201)
@@ -84,10 +92,12 @@ def list_items(
     kind: Optional[Literal["inquiry", "review"]] = None,
     category: Optional[str] = None,
     status: Optional[str] = None,
+    priority_level: Optional[Literal["P1", "P2", "P3", "P4"]] = None,
     sort: Literal["priority", "recent"] = "priority",
 ):
     sql, args = "SELECT id FROM items WHERE 1=1", []
-    for col, val in (("kind", kind), ("category", category), ("status", status)):
+    for col, val in (("kind", kind), ("category", category), ("status", status),
+                     ("priority_level", priority_level)):
         if val:
             sql += f" AND {col} = ?"
             args.append(val)
@@ -108,6 +118,36 @@ def get_item(item_id: int):
 def analyze_item(item_id: int):
     with connect() as conn:
         return _analyze_item(conn, item_id)
+
+
+def _analysis_from_item(item: dict) -> llm.Analysis:
+    """저장된 분석 결과로 Analysis 를 다시 만든다 (처리안 단계 입력용)."""
+    ex = item["extracted"] or {}
+    extraction = ex.get("extraction") or {  # Phase 5 이전에 분석된 항목은 저장된 값으로 복원
+        "order_id": item["order_id"] or "", "customer_name": item["customer"], "phone_last4": "",
+        "product": ex.get("product") or "", "request": ex.get("requested_action") or "기타",
+        "detail": item["summary"] or "", "sentiment": ex.get("sentiment_detail") or "중립",
+        "churn_signal": bool(ex.get("churn_signal")), "missing_info": ex.get("missing_info") or []}
+    return llm.Analysis(
+        category=item["category"], sentiment=item["sentiment"], urgency=item["urgency"],
+        order_id=item["order_id"], product=ex.get("product"), requested_action=ex.get("requested_action"),
+        summary=item["summary"] or "", classification=ex.get("classification") or {},
+        extraction=extraction, scoring=item["scoring"] or {})
+
+
+@app.post("/api/items/{item_id}/answer")
+def answer_item(item_id: int):
+    """주문 조회(function calling) + 처리안·고객 답변 초안 생성. 분석된 항목만 가능."""
+    with connect() as conn:
+        row = conn.execute("SELECT * FROM items WHERE id = ?", (item_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "item not found")
+        item = row_to_item(row)
+        if not item["analyzed"] or not item["scoring"]:
+            raise HTTPException(409, "분석되지 않은 항목입니다. 먼저 분석을 실행하세요.")
+        out = llm.answer(item["kind"], item["text"], item["customer"], _analysis_from_item(item))
+        conn.execute("UPDATE items SET answer=? WHERE id=?", (json.dumps(out, ensure_ascii=False), item_id))
+        return _with_order(conn, item_id)
 
 
 @app.post("/api/analyze-pending")
@@ -152,11 +192,13 @@ def stats():
     with connect() as conn:
         total = conn.execute("SELECT COUNT(*) FROM items").fetchone()[0]
         pending = conn.execute("SELECT COUNT(*) FROM items WHERE analyzed=0").fetchone()[0]
-        urgent = conn.execute("SELECT COUNT(*) FROM items WHERE priority_score >= 70 AND status != 'resolved'").fetchone()[0]
+        urgent = conn.execute("SELECT COUNT(*) FROM items WHERE priority_level IN ('P1','P2') AND status != 'resolved'").fetchone()[0]
         by_cat = conn.execute("SELECT category, COUNT(*) c FROM items WHERE analyzed=1 GROUP BY category").fetchall()
+        by_pri = conn.execute("SELECT priority_level, COUNT(*) c FROM items WHERE analyzed=1 GROUP BY priority_level").fetchall()
         by_sent = conn.execute("SELECT sentiment, COUNT(*) c FROM items WHERE analyzed=1 GROUP BY sentiment").fetchall()
     return {
         "total": total, "pending_analysis": pending, "urgent": urgent,
         "by_category": {r["category"]: r["c"] for r in by_cat},
+        "by_priority": {r["priority_level"]: r["c"] for r in by_pri},
         "by_sentiment": {r["sentiment"]: r["c"] for r in by_sent},
     }

@@ -31,7 +31,11 @@ CREATE TABLE IF NOT EXISTS items (
     extracted      TEXT,
     summary        TEXT,
     analyzer       TEXT,
-    status         TEXT NOT NULL DEFAULT 'open'
+    status         TEXT NOT NULL DEFAULT 'open',
+    scoring        TEXT,
+    priority_level TEXT,
+    priority_detail TEXT,
+    answer         TEXT
 );
 """
 
@@ -45,10 +49,19 @@ def connect() -> sqlite3.Connection:
 def init_db() -> None:
     with connect() as conn:
         conn.executescript(SCHEMA)
+        # 기존 DB 마이그레이션: 새 컬럼 추가
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(items)")}
+        for name in ("scoring", "priority_level", "priority_detail", "answer"):
+            if name not in cols:
+                conn.execute(f"ALTER TABLE items ADD COLUMN {name} TEXT")
+        # 루브릭 채점 결과가 없는 이전 방식 분석 항목은 새 방식으로 다시 분석하도록 미분석 처리
+        conn.execute("UPDATE items SET analyzed=0 WHERE analyzed=1 AND scoring IS NULL")
 
 
 def row_to_item(row: sqlite3.Row) -> dict:
     d = dict(row)
     d["extracted"] = json.loads(d["extracted"]) if d["extracted"] else None
+    for k in ("scoring", "priority_detail", "answer"):
+        d[k] = json.loads(d[k]) if d.get(k) else None
     d["analyzed"] = bool(d["analyzed"])
     return d
