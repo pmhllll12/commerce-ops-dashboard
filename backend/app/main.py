@@ -4,7 +4,7 @@ from typing import Literal, Optional
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from . import llm, priority
 from .db import connect, init_db, row_to_item
@@ -27,6 +27,13 @@ class ItemIn(BaseModel):
     customer: str = Field(min_length=1, max_length=50)
     text: str = Field(min_length=1, max_length=4000)
     auto_analyze: bool = True
+    auto_answer: bool = False  # True면 분석 직후 처리안·답변 초안까지 생성 (발송은 하지 않음)
+
+    @model_validator(mode="after")
+    def _answer_needs_analysis(self):
+        if self.auto_answer and not self.auto_analyze:
+            raise ValueError("auto_answer는 auto_analyze가 true일 때만 쓸 수 있습니다.")
+        return self
 
 
 class StatusIn(BaseModel):
@@ -82,9 +89,22 @@ def create_item(body: ItemIn):
         cur = conn.execute("INSERT INTO items (kind, customer, text) VALUES (?,?,?)",
                            (body.kind, body.customer, body.text))
         item_id = cur.lastrowid
+        answer_error = None
         if body.auto_analyze:
-            return _analyze_item(conn, item_id)
-        return _with_order(conn, item_id)
+            _analyze_item(conn, item_id)
+            if body.auto_answer:
+                # 등록·분석은 이미 끝났으므로 초안 생성이 실패해도 201로 응답하고 이유만 알린다.
+                try:
+                    _answer_item(conn, item_id)
+                except HTTPException as exc:
+                    answer_error = str(exc.detail)
+                except Exception as exc:  # 규칙 기반 대체까지 실패한 경우
+                    print(f"[api] auto_answer failed for item {item_id}: {type(exc).__name__}: {exc}")
+                    answer_error = "답변 초안 생성에 실패했습니다. 상세 화면에서 다시 시도하세요."
+        item = _with_order(conn, item_id)
+        if body.auto_answer:
+            item["answer_error"] = answer_error
+        return item
 
 
 @app.get("/api/items")
@@ -135,19 +155,23 @@ def _analysis_from_item(item: dict) -> llm.Analysis:
         extraction=extraction, scoring=item["scoring"] or {})
 
 
+def _answer_item(conn, item_id: int) -> dict:
+    row = conn.execute("SELECT * FROM items WHERE id = ?", (item_id,)).fetchone()
+    if not row:
+        raise HTTPException(404, "item not found")
+    item = row_to_item(row)
+    if not item["analyzed"] or not item["scoring"]:
+        raise HTTPException(409, "분석되지 않은 항목입니다. 먼저 분석을 실행하세요.")
+    out = llm.answer(item["kind"], item["text"], item["customer"], _analysis_from_item(item))
+    conn.execute("UPDATE items SET answer=? WHERE id=?", (json.dumps(out, ensure_ascii=False), item_id))
+    return _with_order(conn, item_id)
+
+
 @app.post("/api/items/{item_id}/answer")
 def answer_item(item_id: int):
     """주문 조회(function calling) + 처리안·고객 답변 초안 생성. 분석된 항목만 가능."""
     with connect() as conn:
-        row = conn.execute("SELECT * FROM items WHERE id = ?", (item_id,)).fetchone()
-        if not row:
-            raise HTTPException(404, "item not found")
-        item = row_to_item(row)
-        if not item["analyzed"] or not item["scoring"]:
-            raise HTTPException(409, "분석되지 않은 항목입니다. 먼저 분석을 실행하세요.")
-        out = llm.answer(item["kind"], item["text"], item["customer"], _analysis_from_item(item))
-        conn.execute("UPDATE items SET answer=? WHERE id=?", (json.dumps(out, ensure_ascii=False), item_id))
-        return _with_order(conn, item_id)
+        return _answer_item(conn, item_id)
 
 
 @app.post("/api/analyze-pending")

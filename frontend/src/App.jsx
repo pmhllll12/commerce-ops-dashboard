@@ -60,15 +60,16 @@ function Stats({ stats, health }) {
 }
 
 function NewItem({ onCreated }) {
-  const [form, setForm] = useState({ kind: "inquiry", customer: "", text: "" });
+  const [form, setForm] = useState({ kind: "inquiry", customer: "", text: "", auto_answer: true });
   const [busy, setBusy] = useState(false);
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true);
     try {
-      await api("/items", { method: "POST", body: JSON.stringify(form) });
+      const created = await api("/items", { method: "POST", body: JSON.stringify(form) });
       setForm({ ...form, text: "" });
-      onCreated();
+      if (created.answer_error) alert(`등록·분석은 완료됐지만 답변 초안은 만들지 못했습니다: ${created.answer_error}`);
+      onCreated(created.id);
     } catch (err) {
       alert(err.message);
     } finally {
@@ -88,7 +89,14 @@ function NewItem({ onCreated }) {
       </div>
       <textarea placeholder="내용 (주문번호 ORD-10001 형식 포함 시 주문 자동 연결)" required rows={4}
         value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} />
-      <button disabled={busy}>{busy ? "분석 중…" : "등록 + 분석"}</button>
+      <label className="check">
+        <input type="checkbox" checked={form.auto_answer}
+          onChange={(e) => setForm({ ...form, auto_answer: e.target.checked })} />
+        답변 초안 자동 생성 (발송은 상담원이 확인 후)
+      </label>
+      <button disabled={busy}>
+        {busy ? (form.auto_answer ? "분석·답변 생성 중…" : "분석 중…") : (form.auto_answer ? "등록 + 분석 + 답변" : "등록 + 분석")}
+      </button>
     </form>
   );
 }
@@ -270,7 +278,7 @@ export default function App() {
         </section>
         <aside>
           <Detail item={selected} onChanged={load} />
-          <NewItem onCreated={load} />
+          <NewItem onCreated={(id) => { setSelId(id); load(); }} />
           <OrderLookup />
         </aside>
       </div>
