@@ -47,6 +47,7 @@ function Stats({ stats, health }) {
     <div className="stats">
       <div className="card"><b>{stats.total}</b><span>전체</span></div>
       <div className="card warn"><b>{stats.urgent}</b><span>긴급(P1·P2)</span></div>
+      <div className="card"><b>{stats.review_needed ?? 0}</b><span>분류 확인 필요</span></div>
       <div className="card"><b>{stats.pending_analysis}</b><span>분석 대기</span></div>
       <div className="card wide">
         {Object.entries(stats.by_category).map(([k, v]) => (
@@ -140,7 +141,9 @@ function Detail({ item, onChanged }) {
       {item.analyzed ? (<>
         <dl>
           <dt>요약</dt><dd>{item.summary}</dd>
-          <dt>분류</dt><dd>{item.category}</dd>
+          <dt>분류</dt><dd>{item.category}{" "}
+            <small className="muted">(확신도 {item.extracted?.classification?.confidence || "-"})</small>
+            {item.review_needed && <span className="flag">확인 필요</span>}</dd>
           <dt>감정</dt><dd>{SENT[item.sentiment]}</dd>
           <dt>우선순위</dt><dd><Badge level={item.priority_level} /> {item.priority_score}점</dd>
           <dt>요청 조치</dt><dd>{ex.requested_action || "-"}</dd>
@@ -256,7 +259,7 @@ export default function App() {
                 <tr key={i.id} className={i.id === selId ? "sel" : ""} onClick={() => setSelId(i.id)}>
                   <td><Badge level={i.priority_level} /> <small className="muted">{i.priority_score ?? ""}</small></td>
                   <td>{KIND[i.kind]}</td>
-                  <td>{i.category || "미분석"}</td>
+                  <td>{i.category || "미분석"}{i.review_needed && <span className="flag" title="분류 확신도가 높지 않아 상담원 확인 필요">확인</span>}</td>
                   <td>{i.sentiment ? SENT[i.sentiment] : "-"}</td>
                   <td className="sum">{i.summary || i.text.slice(0, 40)}</td>
                   <td>{STATUS[i.status]}</td>

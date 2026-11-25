@@ -194,10 +194,12 @@ def stats():
         pending = conn.execute("SELECT COUNT(*) FROM items WHERE analyzed=0").fetchone()[0]
         urgent = conn.execute("SELECT COUNT(*) FROM items WHERE priority_level IN ('P1','P2') AND status != 'resolved'").fetchone()[0]
         by_cat = conn.execute("SELECT category, COUNT(*) c FROM items WHERE analyzed=1 GROUP BY category").fetchall()
+        review = sum(row_to_item(r)["review_needed"] for r in
+                     conn.execute("SELECT * FROM items WHERE analyzed=1 AND status != 'resolved'").fetchall())
         by_pri = conn.execute("SELECT priority_level, COUNT(*) c FROM items WHERE analyzed=1 GROUP BY priority_level").fetchall()
         by_sent = conn.execute("SELECT sentiment, COUNT(*) c FROM items WHERE analyzed=1 GROUP BY sentiment").fetchall()
     return {
-        "total": total, "pending_analysis": pending, "urgent": urgent,
+        "total": total, "pending_analysis": pending, "urgent": urgent, "review_needed": review,
         "by_category": {r["category"]: r["c"] for r in by_cat},
         "by_priority": {r["priority_level"]: r["c"] for r in by_pri},
         "by_sentiment": {r["sentiment"]: r["c"] for r in by_sent},
