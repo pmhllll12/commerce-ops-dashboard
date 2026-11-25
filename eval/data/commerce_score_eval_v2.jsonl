@@ -154,13 +154,13 @@
 {"id": "S154", "question": "[1:1문의] 회원가입 이벤트 쿠폰이 안 들어왔어요.", "gold": {"money": 1, "time": 1, "emotion": 0, "risk": 0}, "difficulty": "easy", "note": "쿠폰 소액, 중립 서술"}
 {"id": "S155", "question": "[1:1문의] 택배 기사님이 연락 없이 문 앞에 두고 갔는데 비 맞아서 안에 책도 다 젖었어요.", "gold": {"money": 2, "time": 1, "emotion": 1, "risk": 0}, "difficulty": "medium", "note": "상품 손상"}
 {"id": "S156", "question": "[1:1문의] 가습기에서 물이 새서 바닥이 다 젖었어요. 마룻바닥 들뜨면 책임지시나요?", "gold": {"money": 2, "time": 2, "emotion": 2, "risk": 0}, "difficulty": "hard", "note": "하자 + 재산 피해, 신체 위험 아님"}
-{"id": "S157", "question": "[상품리뷰] 솔직 후기: 디자인 5점, 품질 2점. 한 달 만에 실밥이 풀렸어요.", "gold": {"money": 2, "time": 1, "emotion": 1, "risk": 1}, "difficulty": "hard", "note": "리뷰·요구 없어도 하자는 money 2"}
+{"id": "S157", "question": "[상품리뷰] 솔직 후기: 디자인 5점, 품질 2점. 한 달 만에 실밥이 풀렸어요.", "gold": {"money": 1, "time": 1, "emotion": 1, "risk": 1}, "difficulty": "hard", "note": "리뷰·요구 없어도 하자는 money 2 / 경미한 부품·외관 하자 → money 1 (2026-11-25 사용자 확인)"}
 {"id": "S158", "question": "[1:1문의] 주문 내역에서 주문번호를 못 찾겠어요. 어디서 봐요?", "gold": {"money": 0, "time": 0, "emotion": 0, "risk": 0}, "difficulty": "easy", "note": "이용 안내"}
 {"id": "S159", "question": "[1:1문의] 정기구독 다음 결제일이 언제인가요? 그 전에 해지하려고요.", "gold": {"money": 0, "time": 1, "emotion": 0, "risk": 0}, "difficulty": "medium", "note": "해지 예정, 임박 아님"}
 {"id": "S160", "question": "[1:1문의] 정기구독 해지하려는데 내일이 결제일이에요. 오늘 해지 처리 꼭 부탁드려요.", "gold": {"money": 1, "time": 3, "emotion": 0, "risk": 0}, "difficulty": "hard", "note": "결제 전 해지 (출고 전 취소와 같은 유형)"}
 {"id": "S161", "question": "[상품리뷰] 별 하나도 아깝네요. 사진이랑 너무 달라요.", "gold": {"money": 0, "time": 1, "emotion": 2, "risk": 1}, "difficulty": "medium", "note": "별점 최저 수준 불만"}
 {"id": "S162", "question": "[1:1문의] 청소기 배터리가 2주 만에 충전이 안 돼요. 교환 가능한가요?", "gold": {"money": 2, "time": 1, "emotion": 1, "risk": 0}, "difficulty": "easy", "note": "불량"}
-{"id": "S163", "question": "[1:1문의] 휴대폰 케이스 모서리가 살짝 들떠 있어요. 그냥 써도 될 정도이긴 한데 교환 가능할까요?", "gold": {"money": 2, "time": 1, "emotion": 0, "risk": 0}, "difficulty": "hard", "note": "경미한 하자라도 교환 요청 → money 2"}
+{"id": "S163", "question": "[1:1문의] 휴대폰 케이스 모서리가 살짝 들떠 있어요. 그냥 써도 될 정도이긴 한데 교환 가능할까요?", "gold": {"money": 1, "time": 1, "emotion": 0, "risk": 0}, "difficulty": "hard", "note": "경미한 하자라도 교환 요청 → money 2 / 경미한 부품·외관 하자 → money 1 (2026-11-25 사용자 확인)"}
 {"id": "S164", "question": "[1:1문의] 제가 주문을 잘못해서 사이즈를 바꾸고 싶어요. 아직 안 보내셨죠?", "gold": {"money": 0, "time": 3, "emotion": 0, "risk": 0}, "difficulty": "medium", "note": "출고 전 옵션 변경"}
 {"id": "S165", "question": "[1:1문의] 주문 요청사항에 '문 앞에 두지 마세요'라고 적었는데 출고 전에 '경비실 보관'으로 바꿔도 될까요?", "gold": {"money": 0, "time": 2, "emotion": 0, "risk": 0}, "difficulty": "hard", "note": "출고 전 요청사항 변경은 2 (배송지·옵션·취소만 3)"}
 {"id": "S166", "question": "[1:1문의] 환불 받은 줄 알았는데 카드 명세서에 그대로 청구돼 있어요. 취소 완료 문자는 2주 전에 받았어요.", "gold": {"money": 2, "time": 2, "emotion": 2, "risk": 0}, "difficulty": "hard", "note": "환불 지연 2주"}
@@ -192,8 +192,8 @@
 {"id": "S192", "question": "[상품리뷰] 이 쇼핑몰 정말 사기꾼 같아요. 환불 안 해주고 연락도 안 받아요. 다른 분들 절대 사지 마세요.", "gold": {"money": 2, "time": 2, "emotion": 3, "risk": 1}, "difficulty": "medium", "note": "비하 + 환불 미처리"}
 {"id": "S193", "question": "[1:1문의] 부탁드립니다ㅠㅠ 할머니 칠순 잔치가 모레인데 떡 주문이 아직 확인 중이에요. 확정해 주실 수 있나요?", "gold": {"money": 0, "time": 3, "emotion": 1, "risk": 0}, "difficulty": "medium", "note": "행사 임박"}
 {"id": "S194", "question": "[1:1문의] 반품하려고 했는데 제가 상품 태그를 떼버렸어요. 그래도 반품 될까요?", "gold": {"money": 2, "time": 1, "emotion": 0, "risk": 0}, "difficulty": "hard", "note": "단순변심 반품도 상품 금액 전체 → 2"}
-{"id": "S195", "question": "[1:1문의] 샴푸 펌프가 안 눌려요. 내용물은 멀쩡해요.", "gold": {"money": 2, "time": 1, "emotion": 0, "risk": 0}, "difficulty": "medium", "note": "부품 하자"}
-{"id": "S196", "question": "[상품리뷰] 펌프가 안 눌려서 뚜껑 열고 쓰는 중이에요. 내용물은 좋아요.", "gold": {"money": 2, "time": 1, "emotion": 1, "risk": 1}, "difficulty": "hard", "note": "리뷰 하자, 요구 없음"}
+{"id": "S195", "question": "[1:1문의] 샴푸 펌프가 안 눌려요. 내용물은 멀쩡해요.", "gold": {"money": 1, "time": 1, "emotion": 0, "risk": 0}, "difficulty": "medium", "note": "부품 하자 / 경미한 부품·외관 하자 → money 1 (2026-11-25 사용자 확인)"}
+{"id": "S196", "question": "[상품리뷰] 펌프가 안 눌려서 뚜껑 열고 쓰는 중이에요. 내용물은 좋아요.", "gold": {"money": 1, "time": 1, "emotion": 1, "risk": 1}, "difficulty": "hard", "note": "리뷰 하자, 요구 없음 / 경미한 부품·외관 하자 → money 1 (2026-11-25 사용자 확인)"}
 {"id": "S197", "question": "[1:1문의] 세일 기간에 산 건데 반품하면 정가로 환불되나요, 세일가로 되나요?", "gold": {"money": 0, "time": 1, "emotion": 0, "risk": 0}, "difficulty": "hard", "note": "정책 질문, 반품 의사 확정 아님"}
 {"id": "S198", "question": "[1:1문의] 고객님 사랑합니다 같은 문자 그만 보내세요. 하루에 다섯 통씩 와요. 수신거부 했는데도요.", "gold": {"money": 0, "time": 1, "emotion": 2, "risk": 0}, "difficulty": "medium", "note": "반복 불편, 강한 불만"}
 {"id": "S199", "question": "[1:1문의] 지금 주문 중인데 결제 페이지에서 배송비가 두 번 계산돼요. 결제 전이에요.", "gold": {"money": 0, "time": 1, "emotion": 0, "risk": 0}, "difficulty": "hard", "note": "결제 전, 돈 빠지지 않음"}
