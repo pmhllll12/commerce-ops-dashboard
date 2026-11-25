@@ -254,7 +254,7 @@
 {"id": "K054", "question": "[1:1문의] 친구 초대 적립금이 들어온다고 했는데 일주일째 안 들어왔어요.", "answer": "결제·쿠폰", "difficulty": "medium", "confusable": "기타"}
 {"id": "K055", "question": "[1:1문의] 결제 금액이 상품가보다 2천 원 더 나왔어요. 무료배송이라고 했는데요.", "answer": "결제·쿠폰", "difficulty": "medium", "confusable": "배송"}
 {"id": "K056", "question": "[1:1문의] 같은 주문이 카드 명세서에 3번 찍혀 있어요. 빨리 확인해 주세요!", "answer": "결제·쿠폰", "difficulty": "easy", "confusable": ""}
-{"id": "K057", "question": "[1:1문의] 쿠폰 쓰고 주문했다가 취소했는데 쿠폰이 사라졌어요. 다시 주문하려면 필요해요.", "answer": "결제·쿠폰", "difficulty": "hard", "confusable": "취소·환불", "note": "취소 후 쿠폰 미복구 - 쿠폰 적용 문제", "review": "취소 후 쿠폰 복구 요청을 결제·쿠폰으로 볼지 취소·환불로 볼지"}
+{"id": "K057", "question": "[1:1문의] 쿠폰 쓰고 주문했다가 취소했는데 쿠폰이 사라졌어요. 다시 주문하려면 필요해요.", "answer": "취소·환불", "difficulty": "hard", "confusable": "결제·쿠폰", "note": "취소 후 쿠폰 복구 요청 - K020과 같은 상황이라 취소·환불로 통일 (2026-11-25 사용자 확인)"}
 {"id": "K058", "question": "[1:1문의] 해외 카드로 결제하려는데 계속 승인 거절돼요.", "answer": "결제·쿠폰", "difficulty": "easy", "confusable": ""}
 {"id": "K059", "question": "[1:1문의] 멤버십 등급 할인이 적용 안 된 채로 결제됐어요. 차액 돌려받을 수 있나요?", "answer": "결제·쿠폰", "difficulty": "hard", "confusable": "취소·환불", "note": "할인 미적용(결제 오류) - 가격 변동이 아님"}
 {"id": "K060", "question": "[1:1문의] 포인트가 사라졌어요. 유효기간이 남아 있었는데요.", "answer": "결제·쿠폰", "difficulty": "medium", "confusable": "기타"}
