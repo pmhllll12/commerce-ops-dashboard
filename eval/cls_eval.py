@@ -60,7 +60,7 @@ def main():
     c.add_common_args(ap, "eval/data/commerce_cls_eval.jsonl")
     ap.add_argument("--variant", help="eval/cls_variants.py 의 프롬프트 변형 이름 (예: A0). 생략하면 서비스 classify()")
     a = ap.parse_args()
-    c.check_analyzer(a.analyzer)
+    c.check_analyzer(a.analyzer, a.transport)
     predict = make_predict(a.analyzer)
     if a.variant:
         import cls_variants
@@ -99,7 +99,7 @@ def main():
     ms = [r["ms"] for r in results]
     c.append_log({
         "experiment_id": exp, "date": f"{datetime.now():%Y-%m-%d %H:%M:%S}", "task": "cls", "version": a.version,
-        "analyzer": a.analyzer, "model": model, "dataset": a.data,
+        "analyzer": "llm-cli" if a.analyzer == "llm" and a.transport == "cli" else a.analyzer, "model": model, "dataset": a.data,
         "n": m["n"], "failed": m["failed"], "avg_ms": round(sum(ms) / len(ms)) if ms else "",
         "accuracy": f"{m['accuracy']:.4f}", "macro_f1": f"{m['macro_f1']:.4f}",
         **{f"f1_{l}": f"{m['per'][l]['f1']:.4f}" for l in c.LABELS},

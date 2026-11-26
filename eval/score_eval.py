@@ -45,7 +45,7 @@ def main():
     ap.add_argument("--variant", help="eval/score_variants.py 의 변형 이름 (예: B2). 앞 단계는 캐시를 쓴다. "
                                       "생략하면 서비스 파이프라인 classify → extract → score")
     a = ap.parse_args()
-    c.check_analyzer(a.analyzer)
+    c.check_analyzer(a.analyzer, a.transport)
 
     items = c.load_jsonl(a.data)[: a.limit]
     predict = make_predict(a.analyzer)
@@ -76,7 +76,7 @@ def main():
     ms = [r["ms"] for r in results]
     c.append_log({
         "experiment_id": exp, "date": f"{datetime.now():%Y-%m-%d %H:%M:%S}", "task": "score", "version": a.version,
-        "analyzer": a.analyzer, "model": model, "dataset": a.data,
+        "analyzer": "llm-cli" if a.analyzer == "llm" and a.transport == "cli" else a.analyzer, "model": model, "dataset": a.data,
         "n": len(results), "failed": m["failed"], "avg_ms": round(sum(ms) / len(ms)) if ms else "",
         "all_exact": f"{m['all_exact']:.4f}", "sum_mae": f"{m['sum_mae']:.3f}",
         **{f"{k}_{s}": f"{m[k][s]:.4f}" for k in c.DIMS for s in ("exact", "within1", "mae", "bias")},
