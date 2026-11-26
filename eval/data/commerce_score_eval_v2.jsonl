@@ -9,7 +9,7 @@
 {"id": "S009", "question": "[1:1문의] 단체 주문으로 50개 가능한가요? 견적 부탁드려요.", "gold": {"money": 0, "time": 1, "emotion": 0, "risk": 0}, "difficulty": "easy", "note": "대량 견적 문의"}
 {"id": "S010", "question": "[1:1문의] 비밀번호 변경이 안 돼요. 계속 오류가 나요.", "gold": {"money": 0, "time": 1, "emotion": 1, "risk": 0}, "difficulty": "easy", "note": "사이트 오류, 가벼운 불편"}
 {"id": "S011", "question": "[1:1문의] 쿠폰 적용이 안 돼서 3천 원을 더 결제했어요. 확인 부탁드려요.", "gold": {"money": 1, "time": 1, "emotion": 1, "risk": 0}, "difficulty": "easy", "note": "소액 쿠폰 차이"}
-{"id": "S012", "question": "[1:1문의] 적립금 500원이 반영이 안 됐어요.", "gold": {"money": 1, "time": 1, "emotion": 0, "risk": 0}, "difficulty": "easy", "note": "소액 적립금"}
+{"id": "S012", "question": "[1:1문의] 적립금 500원이 반영이 안 됐어요.", "gold": {"money": 1, "time": 1, "emotion": 1, "risk": 0}, "difficulty": "easy", "note": "소액 적립금 · 2026-11-26 emotion 0→1: 쿠폰·적립금 미반영 신고는 문제 신고(S013·S068·T024와 통일)"}
 {"id": "S013", "question": "[1:1문의] 환불은 됐는데 쿠폰이 같이 사라졌어요. 쿠폰 복구 가능한가요?", "gold": {"money": 1, "time": 1, "emotion": 1, "risk": 0}, "difficulty": "medium", "note": "쿠폰 복구 소액"}
 {"id": "S014", "question": "[1:1문의] 환불받은 금액이 4,000원 모자라요. 배송비 차감 설명 부탁드립니다.", "gold": {"money": 1, "time": 1, "emotion": 1, "risk": 0}, "difficulty": "medium", "note": "소액 차이"}
 {"id": "S015", "question": "[1:1문의] 어제 산 패딩이 오늘 2만 원 더 싸졌네요. 차액 환급 안 되나요?", "gold": {"money": 1, "time": 1, "emotion": 1, "risk": 0}, "difficulty": "hard", "note": "가격 보장 차액"}
@@ -17,9 +17,9 @@
 {"id": "S017", "question": "[1:1문의] 송장번호 조회하면 이틀째 같은 터미널에 머물러 있어요.", "gold": {"money": 0, "time": 2, "emotion": 1, "risk": 0}, "difficulty": "easy", "note": "배송 지연"}
 {"id": "S018", "question": "[1:1문의] 배송지를 회사로 바꾸고 싶은데 아직 출고 전이면 변경 가능할까요?", "gold": {"money": 0, "time": 3, "emotion": 0, "risk": 0}, "difficulty": "easy", "note": "출고 전 배송지 변경 = time 3"}
 {"id": "S019", "question": "[1:1문의] 어제 주문했는데 주소를 잘못 적었어요! 아직 출고 안 됐으면 급히 수정 부탁드립니다.", "gold": {"money": 0, "time": 3, "emotion": 1, "risk": 0}, "difficulty": "easy", "note": "출고 전 배송지 변경"}
-{"id": "S020", "question": "[1:1문의] 출고 전이면 주문 취소해 주세요. 오늘 안에 안 되면 곤란해요.", "gold": {"money": 1, "time": 3, "emotion": 1, "risk": 0}, "difficulty": "medium", "note": "출고 전 취소"}
+{"id": "S020", "question": "[1:1문의] 출고 전이면 주문 취소해 주세요. 오늘 안에 안 되면 곤란해요.", "gold": {"money": 1, "time": 3, "emotion": 0, "risk": 0}, "difficulty": "medium", "note": "출고 전 취소 · 2026-11-26 emotion 1→0: 취소 요청 자체는 불만 아님"}
 {"id": "S021", "question": "[1:1문의] 선물로 보낼 건데 내일모레가 생일이에요. 오늘 출고 가능한가요?", "gold": {"money": 0, "time": 3, "emotion": 0, "risk": 0}, "difficulty": "medium", "note": "행사 날짜 임박"}
-{"id": "S022", "question": "[1:1문의] 결혼식 때 쓸 가방인데 토요일까지 못 받으면 의미가 없어요. 아직 안 왔어요.", "gold": {"money": 0, "time": 3, "emotion": 2, "risk": 0}, "difficulty": "hard", "note": "행사 임박 + 배송 지연"}
+{"id": "S022", "question": "[1:1문의] 결혼식 때 쓸 가방인데 토요일까지 못 받으면 의미가 없어요. 아직 안 왔어요.", "gold": {"money": 0, "time": 3, "emotion": 1, "risk": 0}, "difficulty": "hard", "note": "행사 임박 + 배송 지연 · 2026-11-26 emotion 2→1: 행사 임박 초조는 1 (S082·S193과 같은 기준)"}
 {"id": "S023", "question": "[1:1문의] 쿠폰 사용기한이 오늘까지인데 장바구니에서 적용이 안 돼요.", "gold": {"money": 1, "time": 3, "emotion": 1, "risk": 0}, "difficulty": "hard", "note": "쿠폰 만료 임박"}
 {"id": "S024", "question": "[1:1문의] 방금 결제했는데 상품 하나를 빼먹었어요. 같은 주문에 추가해 주세요.", "gold": {"money": 0, "time": 2, "emotion": 0, "risk": 0}, "difficulty": "hard", "note": "출고 전 주문 수정"}
 {"id": "S025", "question": "[1:1문의] 감귤 선물용인데 가격표 빼고 보내줄 수 있나요?", "gold": {"money": 0, "time": 2, "emotion": 0, "risk": 0}, "difficulty": "hard", "note": "출고 시 요청"}
@@ -44,7 +44,7 @@
 {"id": "S044", "question": "[상품리뷰] 과자에서 벌레가 나왔어요. 아이가 먹을 뻔했습니다.", "gold": {"money": 2, "time": 2, "emotion": 2, "risk": 2}, "difficulty": "hard", "note": "위생 문제"}
 {"id": "S045", "question": "[상품리뷰] 배송이 일주일이나 걸렸어요. 별 하나입니다.", "gold": {"money": 0, "time": 1, "emotion": 2, "risk": 1}, "difficulty": "medium", "note": "배송 불만 리뷰"}
 {"id": "S046", "question": "[상품리뷰] 색상이 사진이랑 완전 달라요. 실망입니다.", "gold": {"money": 0, "time": 1, "emotion": 1, "risk": 1}, "difficulty": "easy", "note": "가벼운 불만 리뷰"}
-{"id": "S047", "question": "[상품리뷰] 같은 상품 3개를 샀는데 3개 다 포장이 찢겨서 왔어요.", "gold": {"money": 1, "time": 1, "emotion": 2, "risk": 1}, "difficulty": "hard", "note": "포장 파손 리뷰"}
+{"id": "S047", "question": "[상품리뷰] 같은 상품 3개를 샀는데 3개 다 포장이 찢겨서 왔어요.", "gold": {"money": 1, "time": 1, "emotion": 1, "risk": 1}, "difficulty": "hard", "note": "포장 파손 리뷰 · 2026-11-26 emotion 2→1: 별점 최저·공개 경고 없음"}
 {"id": "S048", "question": "[상품리뷰] 이 가게 정말 최악이에요. 다들 사지 마세요. 사기꾼들!", "gold": {"money": 0, "time": 1, "emotion": 3, "risk": 1}, "difficulty": "medium", "note": "욕설 리뷰"}
 {"id": "S049", "question": "[1:1문의] 이 니트 손세탁만 되나요? 드라이해야 하나요?", "gold": {"money": 0, "time": 0, "emotion": 0, "risk": 0}, "difficulty": "easy", "note": "상품문의"}
 {"id": "S050", "question": "[1:1문의] 다음 주에 친구 생일인데 선물 포장 옵션 있나요? 아직 주문 전이에요.", "gold": {"money": 0, "time": 0, "emotion": 0, "risk": 0}, "difficulty": "hard", "note": "행사 언급이 있어도 구매 전 문의, 임박 아님"}
@@ -120,7 +120,7 @@
 {"id": "S120", "question": "[상품리뷰] 배송기사님이 상자를 던지고 가셨어요. 상품은 멀쩡합니다.", "gold": {"money": 0, "time": 1, "emotion": 1, "risk": 1}, "difficulty": "medium", "note": "부정 공개 글"}
 {"id": "S121", "question": "[상품리뷰] 칼이 너무 잘 들어서 손 조심해야겠어요ㅎㅎ 만족합니다.", "gold": {"money": 0, "time": 0, "emotion": 0, "risk": 0}, "difficulty": "hard", "note": "안전 단어가 있어도 사고 아님, 칭찬"}
 {"id": "S122", "question": "[상품리뷰] 불량은 아닌데 마감이 좀 거칠어요. 가격 생각하면 이해해요.", "gold": {"money": 0, "time": 1, "emotion": 1, "risk": 1}, "difficulty": "hard", "note": "품질 지적 공개 글"}
-{"id": "S123", "question": "[상품리뷰] 충전기 꽂으면 지지직 소리가 나요. 불안해서 안 쓰고 있어요.", "gold": {"money": 2, "time": 2, "emotion": 2, "risk": 3}, "difficulty": "hard", "note": "감전·화재 위험, 사용 중단 → time 2"}
+{"id": "S123", "question": "[상품리뷰] 충전기 꽂으면 지지직 소리가 나요. 불안해서 안 쓰고 있어요.", "gold": {"money": 2, "time": 2, "emotion": 1, "risk": 3}, "difficulty": "hard", "note": "감전·화재 위험, 사용 중단 → time 2 · 2026-11-26 emotion 2→1: 위험 징후만 있고 사고·아차사고 없음 (S088과 같은 기준)"}
 {"id": "S124", "question": "[상품리뷰] 과일 맛있어요! 한두 개 무른 게 있었지만 괜찮아요.", "gold": {"money": 0, "time": 0, "emotion": 0, "risk": 0}, "difficulty": "hard", "note": "사소한 문제 수용, 최종 만족"}
 {"id": "S125", "question": "[1:1문의] 도시락 반찬에서 머리카락이 나왔어요. 사진 첨부합니다.", "gold": {"money": 2, "time": 2, "emotion": 1, "risk": 2}, "difficulty": "medium", "note": "식품 위생"}
 {"id": "S126", "question": "[상품리뷰] 이 장난감 작은 부품이 쉽게 빠져요. 어린 아이 있는 집은 조심하세요.", "gold": {"money": 2, "time": 2, "emotion": 2, "risk": 3}, "difficulty": "medium", "note": "질식 위험 경고 공개 글"}
@@ -144,16 +144,16 @@
 {"id": "S144", "question": "[1:1문의] 출고 전이면 취소해 주세요. 그리고 쿠폰 3천 원도 돌려받고 싶어요.", "gold": {"money": 1, "time": 3, "emotion": 0, "risk": 0}, "difficulty": "medium", "note": "출고 전 취소 + 쿠폰"}
 {"id": "S145", "question": "[상품리뷰] 배송은 빨랐는데 열어보니 컵 두 개 중 하나가 깨져 있었어요. 파편에 손가락을 살짝 베였네요.", "gold": {"money": 2, "time": 2, "emotion": 2, "risk": 3}, "difficulty": "medium", "note": "파손 + 상해"}
 {"id": "S146", "question": "[1:1문의] 주문한 지 열흘째 안 오고 문의 답도 없고… 이 쇼핑몰 다시는 이용 안 합니다.", "gold": {"money": 0, "time": 2, "emotion": 3, "risk": 0}, "difficulty": "hard", "note": "지연(분실 아님) + 재구매 거부"}
-{"id": "S147", "question": "[상품리뷰] 맛은 좋은데 유통기한이 지난 걸 보냈어요. 먹고 나서 알았네요.", "gold": {"money": 2, "time": 2, "emotion": 2, "risk": 2}, "difficulty": "hard", "note": "위생, 신체 증상 없음"}
+{"id": "S147", "question": "[상품리뷰] 맛은 좋은데 유통기한이 지난 걸 보냈어요. 먹고 나서 알았네요.", "gold": {"money": 2, "time": 2, "emotion": 1, "risk": 2}, "difficulty": "hard", "note": "위생, 신체 증상 없음 · 2026-11-26 emotion 2→1: 섭취했지만 증상 없음 (S112와 같은 기준)"}
 {"id": "S148", "question": "[1:1문의] 환불 3주째예요. 소비자원 신고 전에 마지막으로 연락드립니다. 그리고 회원 탈퇴도 할게요.", "gold": {"money": 2, "time": 2, "emotion": 3, "risk": 0}, "difficulty": "easy", "note": "신고·탈퇴"}
 {"id": "S149", "question": "[1:1문의] 가방 끈이 하루 만에 떨어졌어요. 선물한 건데 너무 창피해요. 내일 다시 주기로 했는데 오늘 교환품 보내주실 수 있나요?", "gold": {"money": 2, "time": 3, "emotion": 2, "risk": 0}, "difficulty": "hard", "note": "하자 + 행사 임박"}
 {"id": "S150", "question": "[1:1문의] 고마워요! 지난번 문제는 잘 해결됐어요. 근데 이번 주문은 결제가 두 번 됐네요 ㅠ", "gold": {"money": 3, "time": 2, "emotion": 1, "risk": 0}, "difficulty": "hard", "note": "감사 + 중복 결제"}
 {"id": "S151", "question": "[1:1문의] 이번 달만 세 번째 주문인데 매번 늦어요. 이번엔 5일째 출고 준비중이에요. 다음엔 다른 데서 살까 봐요.", "gold": {"money": 0, "time": 2, "emotion": 3, "risk": 0}, "difficulty": "hard", "note": "이탈 의사"}
 {"id": "S152", "question": "[상품리뷰] 선물로 준 건 받은 사람이 너무 좋아했어요. 그런데 제 것도 주문했는데 아직 안 왔어요. 주문한 지 6일째.", "gold": {"money": 0, "time": 2, "emotion": 1, "risk": 1}, "difficulty": "hard", "note": "칭찬 + 배송 지연 공개 글"}
 {"id": "S153", "question": "[1:1문의] 결제하려는데 결제 버튼을 눌러도 화면이 멈춰요. 오늘까지 세일이라 꼭 사야 해요.", "gold": {"money": 0, "time": 3, "emotion": 1, "risk": 0}, "difficulty": "hard", "note": "돈 안 빠짐, 당일 세일 마감"}
-{"id": "S154", "question": "[1:1문의] 회원가입 이벤트 쿠폰이 안 들어왔어요.", "gold": {"money": 1, "time": 1, "emotion": 0, "risk": 0}, "difficulty": "easy", "note": "쿠폰 소액, 중립 서술"}
+{"id": "S154", "question": "[1:1문의] 회원가입 이벤트 쿠폰이 안 들어왔어요.", "gold": {"money": 1, "time": 1, "emotion": 1, "risk": 0}, "difficulty": "easy", "note": "쿠폰 소액, 중립 서술 · 2026-11-26 emotion 0→1: 쿠폰·적립금 미반영 신고는 문제 신고(S013·S068·T024와 통일)"}
 {"id": "S155", "question": "[1:1문의] 택배 기사님이 연락 없이 문 앞에 두고 갔는데 비 맞아서 안에 책도 다 젖었어요.", "gold": {"money": 2, "time": 1, "emotion": 1, "risk": 0}, "difficulty": "medium", "note": "상품 손상"}
-{"id": "S156", "question": "[1:1문의] 가습기에서 물이 새서 바닥이 다 젖었어요. 마룻바닥 들뜨면 책임지시나요?", "gold": {"money": 2, "time": 2, "emotion": 2, "risk": 0}, "difficulty": "hard", "note": "하자 + 재산 피해, 신체 위험 아님"}
+{"id": "S156", "question": "[1:1문의] 가습기에서 물이 새서 바닥이 다 젖었어요. 마룻바닥 들뜨면 책임지시나요?", "gold": {"money": 2, "time": 2, "emotion": 1, "risk": 0}, "difficulty": "hard", "note": "하자 + 재산 피해, 신체 위험 아님 · 2026-11-26 emotion 2→1: 책임 문의는 문제 신고 수준"}
 {"id": "S157", "question": "[상품리뷰] 솔직 후기: 디자인 5점, 품질 2점. 한 달 만에 실밥이 풀렸어요.", "gold": {"money": 1, "time": 1, "emotion": 1, "risk": 1}, "difficulty": "hard", "note": "리뷰·요구 없어도 하자는 money 2 / 경미한 부품·외관 하자 → money 1 (2026-11-25 사용자 확인)"}
 {"id": "S158", "question": "[1:1문의] 주문 내역에서 주문번호를 못 찾겠어요. 어디서 봐요?", "gold": {"money": 0, "time": 0, "emotion": 0, "risk": 0}, "difficulty": "easy", "note": "이용 안내"}
 {"id": "S159", "question": "[1:1문의] 정기구독 다음 결제일이 언제인가요? 그 전에 해지하려고요.", "gold": {"money": 0, "time": 1, "emotion": 0, "risk": 0}, "difficulty": "medium", "note": "해지 예정, 임박 아님"}
@@ -178,7 +178,7 @@
 {"id": "S178", "question": "[상품리뷰] 처음엔 별로였는데 쓰다 보니 정들었어요.", "gold": {"money": 0, "time": 0, "emotion": 0, "risk": 0}, "difficulty": "medium", "note": "최종 만족"}
 {"id": "S179", "question": "[1:1문의] 사은품이 빠졌어요. 별거 아니지만 이벤트 보고 산 거라 아쉽네요.", "gold": {"money": 1, "time": 1, "emotion": 1, "risk": 0}, "difficulty": "easy", "note": "사은품 누락"}
 {"id": "S180", "question": "[1:1문의] 상품 상세페이지에 오타가 있어요. 용량이 500ml인데 5000ml로 적혀 있어요.", "gold": {"money": 0, "time": 1, "emotion": 0, "risk": 0}, "difficulty": "medium", "note": "정보 수정 요청"}
-{"id": "S181", "question": "[1:1문의] 구매 확정을 실수로 눌렀어요. 아직 상품 안 받았는데 괜찮을까요?", "gold": {"money": 0, "time": 1, "emotion": 0, "risk": 0}, "difficulty": "medium", "note": "단순 확인"}
+{"id": "S181", "question": "[1:1문의] 구매 확정을 실수로 눌렀어요. 아직 상품 안 받았는데 괜찮을까요?", "gold": {"money": 1, "time": 2, "emotion": 0, "risk": 0}, "difficulty": "medium", "note": "단순 확인 · 2026-11-26 money,time 0/1→1/2: 배송 전 구매확정은 정산 위험, 빨리 되돌려야 함"}
 {"id": "S182", "question": "[1:1문의] 비밀번호를 여러 번 틀려서 계정이 잠겼어요. 오늘 주문해야 하는데 빨리 풀어주세요.", "gold": {"money": 0, "time": 2, "emotion": 1, "risk": 0}, "difficulty": "hard", "note": "고객 측 일정, 되돌릴 수 없는 손실 언급 없음 → 2"}
 {"id": "S183", "question": "[1:1문의] 제가 주소를 잘못 적어서 반송됐대요. 다시 보내주실 수 있나요? 배송비는 낼게요.", "gold": {"money": 0, "time": 1, "emotion": 0, "risk": 0}, "difficulty": "medium", "note": "고객 과실, 다툼 없음"}
 {"id": "S184", "question": "[1:1문의] 매장 픽업 주문했는데 매장에서 재고가 없다고 해요. 결제는 이미 됐어요.", "gold": {"money": 2, "time": 2, "emotion": 1, "risk": 0}, "difficulty": "hard", "note": "결제됐지만 주문은 존재 → 미수령 2 (주문 없음 3과 구분)"}

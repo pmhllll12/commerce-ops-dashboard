@@ -9,7 +9,7 @@
 {"id": "T009", "question": "[1:1문의] TV가 설치 첫날부터 화면이 깜빡여요. 환불해 주세요.", "gold": {"money": 2, "time": 1, "emotion": 1, "risk": 0}, "difficulty": "medium", "note": "불량, 금액 전체"}
 {"id": "T010", "question": "[1:1문의] 이게 네 번째 문의인데도 환불이 안 되고 있어요. 한 달째예요.", "gold": {"money": 2, "time": 2, "emotion": 2, "risk": 0}, "difficulty": "medium", "note": "환불 지연 + 재문의"}
 {"id": "T011", "question": "[1:1문의] 소비자원에 신고하겠습니다. 한 달째 상품이 안 와요.", "gold": {"money": 2, "time": 2, "emotion": 3, "risk": 0}, "difficulty": "easy", "note": "신고 언급"}
-{"id": "T012", "question": "[상품리뷰] 이어폰 충전 케이스가 뜨거워지고 냄새가 나요. 불날까 봐 무섭습니다.", "gold": {"money": 2, "time": 3, "emotion": 2, "risk": 3}, "difficulty": "medium", "note": "진행 중인 안전 위험"}
+{"id": "T012", "question": "[상품리뷰] 이어폰 충전 케이스가 뜨거워지고 냄새가 나요. 불날까 봐 무섭습니다.", "gold": {"money": 2, "time": 3, "emotion": 1, "risk": 3}, "difficulty": "medium", "note": "진행 중인 안전 위험 · 2026-11-26 emotion 2→1: 발열·냄새 징후만 있고 사고·아차사고 없음 (eval S088·S123과 같은 기준)"}
 {"id": "T013", "question": "[상품리뷰] 아이가 이 인형의 눈을 떼서 삼킬 뻔했어요.", "gold": {"money": 2, "time": 2, "emotion": 2, "risk": 3}, "difficulty": "hard", "note": "아차사고, risk 3 / time 2"}
 {"id": "T014", "question": "[상품리뷰] 배송이 열흘이나 걸렸어요. 별점 1점입니다.", "gold": {"money": 0, "time": 1, "emotion": 2, "risk": 1}, "difficulty": "medium", "note": "배송 불만 리뷰"}
 {"id": "T015", "question": "[상품리뷰] 사이즈가 좀 작아요. 아쉽네요.", "gold": {"money": 0, "time": 1, "emotion": 1, "risk": 1}, "difficulty": "easy", "note": "가벼운 불만 리뷰"}
@@ -83,14 +83,14 @@
 {"id": "T083", "question": "[1:1문의] 결제 화면에서 계속 오류가 나요. 오늘까지 타임세일이라 지금 사야 하는데요.", "gold": {"money": 0, "time": 3, "emotion": 1, "risk": 0}, "difficulty": "hard", "note": "결제 전 오류, 당일 마감"}
 {"id": "T084", "question": "[1:1문의] 앱 설정에서 마케팅 수신 동의 해제는 어디서 하나요?", "gold": {"money": 0, "time": 0, "emotion": 0, "risk": 0}, "difficulty": "easy", "note": "이용 안내"}
 {"id": "T085", "question": "[1:1문의] 택배가 비에 다 젖어 와서 안에 든 종이 달력이 다 망가졌어요.", "gold": {"money": 2, "time": 1, "emotion": 1, "risk": 0}, "difficulty": "medium", "note": "상품 손상"}
-{"id": "T086", "question": "[1:1문의] 식기세척기에서 물이 새서 아래층까지 샜대요. 피해 보상 어떻게 되나요?", "gold": {"money": 2, "time": 2, "emotion": 2, "risk": 0}, "difficulty": "hard", "note": "재산 피해, 신체 위험 아님"}
+{"id": "T086", "question": "[1:1문의] 식기세척기에서 물이 새서 아래층까지 샜대요. 피해 보상 어떻게 되나요?", "gold": {"money": 2, "time": 2, "emotion": 1, "risk": 0}, "difficulty": "hard", "note": "재산 피해, 신체 위험 아님 · 2026-11-26 emotion 2→1: 보상 문의는 문제 신고 수준 (eval S156과 같은 기준)"}
 {"id": "T087", "question": "[상품리뷰] 한 달 쓰니 손잡이 도금이 벗겨졌어요. 그냥 쓰긴 하는데 아쉽네요.", "gold": {"money": 1, "time": 1, "emotion": 1, "risk": 1}, "difficulty": "hard", "note": "리뷰 하자, 요구 없음 / 경미한 부품·외관 하자 → money 1 (2026-11-25 사용자 확인)"}
 {"id": "T088", "question": "[1:1문의] 정기배송 다음 결제가 내일인데 이번 달은 건너뛰고 싶어요.", "gold": {"money": 1, "time": 3, "emotion": 0, "risk": 0}, "difficulty": "hard", "note": "결제 전 변경"}
 {"id": "T089", "question": "[1:1문의] 이번 주 배송분을 다음 주로 미룰 수 있나요? 출장 중이라 받을 사람이 없어요. 출고는 모레래요.", "gold": {"money": 0, "time": 2, "emotion": 0, "risk": 0}, "difficulty": "hard", "note": "출고까지 여유 이틀 → 2"}
 {"id": "T090", "question": "[1:1문의] 카드 명세서에 모르는 결제가 이 쇼핑몰로 찍혀 있어요. 제 계정에 주문 내역도 없어요.", "gold": {"money": 3, "time": 2, "emotion": 1, "risk": 0}, "difficulty": "hard", "note": "도용 의심"}
 {"id": "T091", "question": "[1:1문의] 매장 픽업 상품을 찾으러 갔는데 상품이 없대요. 결제는 끝났어요.", "gold": {"money": 2, "time": 2, "emotion": 1, "risk": 0}, "difficulty": "hard", "note": "결제됐지만 주문 존재 → 2"}
 {"id": "T092", "question": "[1:1문의] 반품 기한이 오늘까지인데 회수 접수 버튼이 비활성화돼 있어요.", "gold": {"money": 2, "time": 3, "emotion": 1, "risk": 0}, "difficulty": "hard", "note": "반품 기한 당일"}
-{"id": "T093", "question": "[1:1문의] 실수로 구매 확정을 눌렀어요. 상품은 아직 안 왔어요.", "gold": {"money": 0, "time": 1, "emotion": 0, "risk": 0}, "difficulty": "medium", "note": "단순 확인"}
+{"id": "T093", "question": "[1:1문의] 실수로 구매 확정을 눌렀어요. 상품은 아직 안 왔어요.", "gold": {"money": 1, "time": 2, "emotion": 0, "risk": 0}, "difficulty": "medium", "note": "단순 확인 · 2026-11-26 money,time 0/1→1/2: 배송 전 구매확정은 정산 위험, 빨리 되돌려야 함 (eval S181과 같은 기준)"}
 {"id": "T094", "question": "[1:1문의] 반품하면 사은품도 같이 보내야 하나요? 사이즈가 안 맞아서 반품하려고요.", "gold": {"money": 2, "time": 1, "emotion": 0, "risk": 0}, "difficulty": "hard", "note": "단순변심 반품 → money 2"}
 {"id": "T095", "question": "[1:1문의] 샴푸 용기 뚜껑이 깨져서 와서 내용물이 조금 샜어요. 대부분은 멀쩡해요.", "gold": {"money": 1, "time": 1, "emotion": 1, "risk": 0}, "difficulty": "medium", "note": "단일 상품 하자 / 경미한 부품·외관 하자 → money 1 (2026-11-25 사용자 확인)"}
 {"id": "T096", "question": "[1:1문의] 생수 20병 중 2병이 찌그러져서 샜어요.", "gold": {"money": 1, "time": 1, "emotion": 1, "risk": 0}, "difficulty": "hard", "note": "묶음 일부 파손 → 1"}
