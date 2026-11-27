@@ -167,47 +167,100 @@ function Editor({ value, onChange, path = "" }) {
 }
 
 // ------------------------------------------------------------------ 템플릿 (PNG로 그대로 저장되는 화면)
+function SectionTitle({ en, ko }) {
+  return <div className="d-title"><span>{en}</span><h2>{ko}</h2></div>;
+}
+
 function DetailTemplate({ data, product, theme, nodeRef }) {
   const imgs = product.images;
+  const keywords = data.keywords || [];
+  const recommend = data.recommend || [];
+  const price = product.price != null ? `${product.price.toLocaleString()}원` : "";
+  const pointImgs = imgs.slice(1); // 대표 사진은 첫 화면, 나머지는 포인트에 차례로
   return (
     <div ref={nodeRef} className="tpl-detail" style={THEMES[theme]}>
+      {/* 1. 첫 화면 */}
       <section className="d-hero">
-        {imgs[0] && <img src={imgs[0]} alt="" />}
-        <p className="d-cat">{product.category}</p>
-        <h1>{data.headline}</h1>
-        <p className="d-sub">{data.subheadline}</p>
-        {product.price != null && <p className="d-price">{product.price.toLocaleString()}원</p>}
+        {imgs[0] ? <img className="d-hero-img" src={imgs[0]} alt="" /> : <div className="d-hero-blank"><span>{product.name}</span></div>}
+        <div className="d-hero-text">
+          {product.category && <span className="d-pill">{product.category}</span>}
+          <h1>{data.headline}</h1>
+          {data.subheadline && <p className="d-sub">{data.subheadline}</p>}
+          {keywords.length > 0 && <div className="d-chips">{keywords.map((k, i) => <span key={i}># {k}</span>)}</div>}
+          {price && <p className="d-price"><small>판매가</small>{price}</p>}
+        </div>
       </section>
-      {data.points.length > 0 && (
-        <section className="d-points">
-          <h2>POINT</h2>
-          {data.points.map((p, i) => (
-            <div key={i} className="d-point">
-              {imgs[i + 1] && <img src={imgs[i + 1]} alt="" />}
-              <span className="d-num">{String(i + 1).padStart(2, "0")}</span>
-              <h3>{p.title}</h3>
-              <p>{p.body}</p>
-            </div>
-          ))}
+
+      {/* 2. 한눈에 보기 */}
+      {data.points.length > 1 && (
+        <section className="d-glance">
+          <SectionTitle en="CHECK POINT" ko="한눈에 보기" />
+          <div className="d-glance-grid">
+            {data.points.map((p, i) => (
+              <div key={i}><b>{String(i + 1).padStart(2, "0")}</b><span>{p.title}</span></div>
+            ))}
+          </div>
         </section>
       )}
-      {data.story && <section className="d-story"><p>{data.story}</p></section>}
+
+      {/* 3. 포인트 상세 */}
+      {data.points.map((p, i) => (
+        <section key={i} className={`d-point ${i % 2 ? "alt" : ""}`}>
+          <p className="d-point-no">POINT {String(i + 1).padStart(2, "0")}</p>
+          <h3>{p.title}</h3>
+          {p.body && <p className="d-point-body">{p.body}</p>}
+          {pointImgs.length > 0 && <img src={pointImgs[i % pointImgs.length]} alt="" />}
+        </section>
+      ))}
+
+      {/* 4. 스토리 */}
+      {data.story && (
+        <section className="d-story"><span className="d-quote">“</span><p>{data.story}</p></section>
+      )}
+
+      {/* 5. 추천 대상 */}
+      {recommend.length > 0 && (
+        <section className="d-reco">
+          <SectionTitle en="RECOMMEND" ko="이런 분께 추천해요" />
+          <ul>{recommend.map((r, i) => <li key={i}>{r}</li>)}</ul>
+        </section>
+      )}
+
+      {/* 6. 상품 정보 */}
       {data.specs.length > 0 && (
-        <section className="d-specs"><h2>상품 정보</h2>
+        <section className="d-specs">
+          <SectionTitle en="INFORMATION" ko="상품 정보" />
           <table><tbody>{data.specs.map((s, i) => <tr key={i}><th>{s.label}</th><td>{s.value}</td></tr>)}</tbody></table>
         </section>
       )}
+
+      {/* 7. 사용·관리 */}
       {data.usage_care.length > 0 && (
-        <section className="d-care"><h2>사용·관리 방법</h2><ul>{data.usage_care.map((s, i) => <li key={i}>{s}</li>)}</ul></section>
-      )}
-      {data.faq.length > 0 && (
-        <section className="d-faq"><h2>FAQ</h2>
-          {data.faq.map((f, i) => <div key={i} className="d-qa"><p className="q">Q. {f.q}</p><p className="a">A. {f.a}</p></div>)}
+        <section className="d-care">
+          <SectionTitle en="HOW TO CARE" ko="사용·관리 방법" />
+          <ol>{data.usage_care.map((s, i) => <li key={i}><b>{i + 1}</b><span>{s}</span></li>)}</ol>
         </section>
       )}
-      {data.notice.length > 0 && (
-        <section className="d-notice"><h2>구매 전 확인해 주세요</h2><ul>{data.notice.map((s, i) => <li key={i}>{s}</li>)}</ul></section>
+
+      {/* 8. FAQ */}
+      {data.faq.length > 0 && (
+        <section className="d-faq">
+          <SectionTitle en="FAQ" ko="자주 묻는 질문" />
+          {data.faq.map((f, i) => (
+            <div key={i} className="d-qa"><p className="q"><b>Q</b>{f.q}</p><p className="a"><b>A</b>{f.a}</p></div>
+          ))}
+        </section>
       )}
+
+      {/* 9. 구매 전 안내 */}
+      {data.notice.length > 0 && (
+        <section className="d-notice">
+          <h4>구매 전 꼭 확인해 주세요</h4>
+          <ul>{data.notice.map((s, i) => <li key={i}>{s}</li>)}</ul>
+        </section>
+      )}
+
+      <footer className="d-foot"><span>{product.name}</span>{price && <b>{price}</b>}</footer>
     </div>
   );
 }

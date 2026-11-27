@@ -44,8 +44,11 @@ DETAIL_PROMPT = """# 역할
 ## 출력 섹션
 - `headline`: 상품을 한 줄로 소개하는 헤드카피 (25자 이내)
 - `subheadline`: 헤드카피를 받쳐 주는 한 문장 (40자 이내)
+- `keywords`: 상품을 한눈에 보여 주는 핵심 키워드 3~5개 (각 10자 이내, 입력의 특징·소재에서). 예: "통기성", "오버핏"
 - `points`: 핵심 포인트 3~5개. 각 `title`(15자 이내)과 `body`(1~2문장). 입력의 특징에서만 뽑습니다. 특징이 적으면 개수를 줄입니다.
+  body는 title을 되풀이하지 말고, 그 특징이 고객에게 어떤 점이 좋은지 입력에 근거해 풀어 씁니다.
 - `story`: 이 상품이 필요한 상황이나 쓰임새를 2~3문장으로. 입력에 근거가 없으면 빈 문자열
+- `recommend`: "이런 분께 추천해요" 목록 1~4개. 입력의 추천 대상·특징에 근거한 짧은 문장. 근거가 없으면 빈 목록
 - `specs`: 스펙 표. 입력에 있는 항목만 `label`/`value`로 (예: 소재, 사이즈, 구성). 입력을 그대로 옮깁니다.
 - `usage_care`: 사용·관리 방법 문장 목록. 입력에 없으면 빈 목록
 - `faq`: 구매 전에 물을 만한 질문 2~4개와 답. 답은 입력 정보로 답할 수 있는 질문만 고릅니다.
@@ -78,10 +81,11 @@ _STR_LIST = {"type": "array", "items": _STR}
 DETAIL_SCHEMA = {
     "type": "object",
     "properties": {
-        "headline": _STR, "subheadline": _STR,
+        "headline": _STR, "subheadline": _STR, "keywords": _STR_LIST,
         "points": {"type": "array", "items": {"type": "object", "properties": {"title": _STR, "body": _STR},
                                               "required": ["title", "body"], "additionalProperties": False}},
         "story": _STR,
+        "recommend": _STR_LIST,
         "specs": {"type": "array", "items": {"type": "object", "properties": {"label": _STR, "value": _STR},
                                              "required": ["label", "value"], "additionalProperties": False}},
         "usage_care": _STR_LIST,
@@ -90,7 +94,8 @@ DETAIL_SCHEMA = {
         "notice": _STR_LIST,
         "missing_info": _STR_LIST,
     },
-    "required": ["headline", "subheadline", "points", "story", "specs", "usage_care", "faq", "notice", "missing_info"],
+    "required": ["headline", "subheadline", "keywords", "points", "story", "recommend", "specs", "usage_care", "faq",
+                 "notice", "missing_info"],
     "additionalProperties": False,
 }
 CARDNEWS_SCHEMA = {
@@ -179,14 +184,19 @@ def lint(data: dict, product: dict) -> list[dict]:
 
 # ------------------------------------------------------------------ 생성
 def _rules_detail(p: dict) -> dict:
+    """입력 칸을 섹션으로 옮긴다. 문장을 새로 짓지 않고 입력을 그대로 배치한다."""
     feats = _lines(p.get("features"))
-    specs = [{"label": FIELD_LABELS[k], "value": str(p[k])} for k in ("materials", "sizes", "category") if p.get(k)]
+    specs = [{"label": FIELD_LABELS[k], "value": str(p[k])} for k in ("category", "materials", "sizes") if p.get(k)]
+    if isinstance(p.get("price"), int):
+        specs.append({"label": "판매가", "value": f"{p['price']:,}원"})
     missing = [FIELD_LABELS[k] for k in ("features", "materials", "sizes", "care") if not p.get(k)]
     return {
         "headline": p["name"],
-        "subheadline": feats[0] if feats else "",
-        "points": [{"title": f[:15], "body": f} for f in feats[:5]],
-        "story": f"{p['target']}에게 추천합니다." if p.get("target") else "",
+        "subheadline": " · ".join(feats[:2]),
+        "keywords": [f for f in feats if len(f) <= 10][:5],
+        "points": [{"title": f, "body": ""} for f in feats[:5]],
+        "story": "",
+        "recommend": _lines(p.get("target"))[:4],
         "specs": specs,
         "usage_care": _lines(p.get("care")),
         "faq": [],
@@ -254,9 +264,14 @@ def generate(kind: str, product: dict, tone: str = "기본", n_cards: int = 6) -
         return rules(), "rules(fallback)", {}
 
 
+ADDED_FIELDS = {"detail": ("keywords", "recommend")}
+
+
 def validate_data(kind: str, data: dict) -> dict:
     """사용자가 수정해 저장하는 문구가 스키마 모양인지 확인한다 (필드 누락·타입)."""
     schema = DETAIL_SCHEMA if kind == "detail" else CARDNEWS_SCHEMA
+    for k in ADDED_FIELDS.get(kind, ()):  # 필드 추가 전에 만든 문구도 수정 저장할 수 있게
+        data.setdefault(k, [])
     missing = [k for k in schema["required"] if k not in data]
     if missing:
         raise ValueError(f"필드가 없습니다: {', '.join(missing)}")
