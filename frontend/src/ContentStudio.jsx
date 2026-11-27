@@ -265,6 +265,121 @@ function DetailTemplate({ data, product, theme, nodeRef }) {
   );
 }
 
+// 매거진형 상세페이지: 쇼핑몰 앱 메인처럼 큰 사진 + 사진 위 카피, 탭, 얇은 선·여백 위주의 에디토리얼 구성
+function MagTitle({ en, ko }) {
+  return <div className="m-title"><h2>{en}</h2>{ko && <p>{ko}</p>}</div>;
+}
+
+function MagazineTemplate({ data, product, theme, nodeRef }) {
+  const imgs = product.images;
+  const keywords = data.keywords || [];
+  const recommend = data.recommend || [];
+  const price = product.price != null ? `${product.price.toLocaleString()}원` : "";
+  const pointImgs = imgs.length > 1 ? imgs.slice(1) : [];
+  const storyImg = pointImgs.length ? pointImgs[pointImgs.length - 1] : imgs[0];
+  const no = (i) => String(i + 1).padStart(2, "0");
+  const Thumb = ({ src }) => (src ? <img src={src} alt="" /> : <span className="m-ph" />);
+  return (
+    <div ref={nodeRef} className="tpl-mag" style={THEMES[theme]}>
+      {/* 1. 첫 화면: 사진 위에 카피 */}
+      <section className={`m-hero ${imgs[0] ? "has-img" : "no-img"}`}>
+        {imgs[0] && <img src={imgs[0]} alt="" />}
+        <div className="m-hero-text">
+          {product.category && <span className="m-cat">{product.category}</span>}
+          <h1>{data.headline}</h1>
+          {data.subheadline && <p>{data.subheadline}</p>}
+          <i className="m-bar"><b /></i>
+        </div>
+      </section>
+
+      {/* 2. 키워드 탭 */}
+      {keywords.length > 0 && (
+        <nav className="m-tabs">{keywords.map((k, i) => <span key={i} className={i === 0 ? "on" : ""}>{k}</span>)}</nav>
+      )}
+
+      {/* 3. 에디토리얼: 사진 + 선 + 제목 + 본문 */}
+      {(data.story || data.points[0]) && (
+        <section className="m-edit">
+          {storyImg && <img src={storyImg} alt="" />}
+          <div className="m-edit-text">
+            <i className="m-line" />
+            <h2>{data.story ? data.subheadline || product.name : data.points[0].title}</h2>
+            <p>{data.story || data.points[0].body}</p>
+          </div>
+        </section>
+      )}
+
+      {/* 4. 포인트: 섹션 제목 + 사진 카드(글은 사진 아래) */}
+      {data.points.length > 0 && (
+        <section className="m-points">
+          <MagTitle en="POINT" ko="이 상품을 고른 이유" />
+          {data.points.map((p, i) => (
+            <article key={i} className={`m-point ${pointImgs.length ? "" : "text-only"}`}>
+              {pointImgs.length > 0 && <img src={pointImgs[i % pointImgs.length]} alt="" />}
+              <div>
+                <span className="m-no">{no(i)}</span>
+                <h3>{p.title}</h3>
+                {p.body && <p>{p.body}</p>}
+              </div>
+            </article>
+          ))}
+        </section>
+      )}
+
+      {/* 5. 추천 대상: 목록 행 */}
+      {recommend.length > 0 && (
+        <section className="m-list-sec">
+          <MagTitle en="FOR YOU" ko="이런 분께 추천해요" />
+          <ul className="m-rows">{recommend.map((r, i) => <li key={i}><b>{no(i)}</b><span>{r}</span><em>♡</em></li>)}</ul>
+        </section>
+      )}
+
+      {/* 6. 상품 정보 */}
+      {data.specs.length > 0 && (
+        <section className="m-list-sec gray">
+          <MagTitle en="INFORMATION" ko="상품 정보" />
+          <dl className="m-specs">{data.specs.map((s, i) => <div key={i}><dt>{s.label}</dt><dd>{s.value}</dd></div>)}</dl>
+        </section>
+      )}
+
+      {/* 7. 사용·관리 */}
+      {data.usage_care.length > 0 && (
+        <section className="m-list-sec">
+          <MagTitle en="HOW TO CARE" ko="사용·관리 방법" />
+          <ul className="m-rows">{data.usage_care.map((s, i) => <li key={i}><b>{no(i)}</b><span>{s}</span></li>)}</ul>
+        </section>
+      )}
+
+      {/* 8. FAQ */}
+      {data.faq.length > 0 && (
+        <section className="m-list-sec">
+          <MagTitle en="Q&A" ko="자주 묻는 질문" />
+          <div className="m-faq">{data.faq.map((f, i) => (
+            <div key={i}><p className="q">Q. {f.q}</p><p className="a">{f.a}</p></div>
+          ))}</div>
+        </section>
+      )}
+
+      {/* 9. 구매 전 안내 */}
+      {data.notice.length > 0 && (
+        <section className="m-notice">
+          <h4>구매 전 확인해 주세요</h4>
+          <ul>{data.notice.map((s, i) => <li key={i}>{s}</li>)}</ul>
+        </section>
+      )}
+
+      {/* 하단: 상품 목록 행 형태 */}
+      <footer className="m-foot">
+        <Thumb src={imgs[0]} />
+        <div><small>{product.category || "PRODUCT"}</small><b>{product.name}</b>{price && <strong>{price}</strong>}</div>
+        <em>♡</em>
+      </footer>
+    </div>
+  );
+}
+
+export const LAYOUTS = { 매거진: MagazineTemplate, 기본: DetailTemplate };
+
 // 색 테마: 템플릿 루트에 CSS 변수로 넣는다 (PNG에도 그대로 반영)
 export const THEMES = {
   틸: { "--ac": "#0f766e", "--ac-soft": "#e3f2ef", "--ac-deep": "#0b3a36", "--ac-pop": "#5eead4" },
@@ -339,6 +454,9 @@ function ContentView({ content, product, onSaved }) {
   const [err, setErr] = useState("");
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem("theme") in THEMES ? localStorage.getItem("theme") : "틸"; } catch { return "틸"; } });
   const pickTheme = (t) => { setTheme(t); try { localStorage.setItem("theme", t); } catch { /* 무시 */ } };
+  const [layout, setLayout] = useState(() => { try { return localStorage.getItem("detailLayout") in LAYOUTS ? localStorage.getItem("detailLayout") : "매거진"; } catch { return "매거진"; } });
+  const pickLayout = (l) => { setLayout(l); try { localStorage.setItem("detailLayout", l); } catch { /* 무시 */ } };
+  const Detail = LAYOUTS[layout];
   const detailRef = useRef(null);
   const cardRefs = useRef([]);
   useEffect(() => { setData(content.data); setEditing(false); setErr(""); }, [content]);
@@ -363,6 +481,11 @@ function ContentView({ content, product, onSaved }) {
       <div className="row between">
         <h3>{KIND[content.kind]} <small className="muted">#{content.id} · {content.tone} · {content.analyzer}</small></h3>
         <div className="row">
+          {content.kind === "detail" && (
+            <select value={layout} onChange={(e) => pickLayout(e.target.value)} title="레이아웃">
+              {Object.keys(LAYOUTS).map((l) => <option key={l} value={l}>레이아웃: {l}</option>)}
+            </select>
+          )}
           <select value={theme} onChange={(e) => pickTheme(e.target.value)} title="색 테마">
             {Object.keys(THEMES).map((t) => <option key={t} value={t}>테마: {t}</option>)}
           </select>
@@ -393,13 +516,13 @@ function ContentView({ content, product, onSaved }) {
       {/* PNG는 화면 밖의 원본 크기 복사본에서 만든다 (미리보기는 축소 표시) */}
       <div className="export-stage" aria-hidden="true">
         {content.kind === "detail"
-          ? <DetailTemplate data={data} product={product} theme={theme} nodeRef={detailRef} />
+          ? <Detail data={data} product={product} theme={theme} nodeRef={detailRef} />
           : data.cards.map((c, i) => (
               <CardTemplate key={i} card={c} index={i} total={data.cards.length} product={product} theme={theme} nodeRef={(el) => (cardRefs.current[i] = el)} />
             ))}
       </div>
       {content.kind === "detail" ? (
-        <div className="preview detail-scale"><div className="zoom"><DetailTemplate data={data} product={product} theme={theme} /></div></div>
+        <div className="preview detail-scale"><div className="zoom"><Detail data={data} product={product} theme={theme} /></div></div>
       ) : (
         <>
           <div className="preview cards">
