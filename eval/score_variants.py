@@ -16,8 +16,8 @@
   B8  B1 항목별 분리 호출 (한 번에 한 항목만 채점, 4회 호출)
   B9  사실만 추출(enum·boolean structured outputs) → 점수는 코드 규칙 (function calling식 분업)
   B9a B9 + 연기·불꽃이 실제로 나면 사고(emotion 2)
-  B9b B9 + eval 오답 기반 사실 정의 보강 (= 현재 서비스 채점 v4 SCORING_FACTS_PROMPT)
-  B10 B9b + time(deadline) 사실 정의 보강
+  B9b B9 + eval 오답 기반 사실 정의 보강 (= 채점 v4, 2026-11-27 PR #4로 서비스 적용)
+  B10 B9b + time(deadline) 사실 정의 보강 (= 현재 서비스 채점 v5 SCORING_FACTS_PROMPT)
 """
 import json
 import statistics
@@ -209,8 +209,8 @@ for _old, _new in _B10_REPLACE:
     assert FACTS_PROMPT_C.count(_old) == 1, _old
     FACTS_PROMPT_C = FACTS_PROMPT_C.replace(_old, _new)
 
-# 서비스 채점 v4는 B9b를 그대로 옮긴 것. 둘이 어긋나면 실험 결과가 서비스 점수를 대표하지 못한다.
-assert FACTS_PROMPT_B == SCORING_FACTS_PROMPT, "prompts.SCORING_FACTS_PROMPT 와 B9b 가 다르다"
+# 서비스 채점 v5는 B10을 그대로 옮긴 것. 둘이 어긋나면 실험 결과가 서비스 점수를 대표하지 못한다.
+assert FACTS_PROMPT_C == SCORING_FACTS_PROMPT, "prompts.SCORING_FACTS_PROMPT 와 B10 이 다르다"
 
 # 사실 스키마와 점수 규칙(facts_to_scores)은 서비스 llm.py 것을 그대로 쓴다 (B9·B9a·B9b 공통).
 FACTS_SCHEMA = SCORING_FACTS_SCHEMA
