@@ -22,7 +22,7 @@ const KIND = { detail: "상세페이지", cardnews: "카드뉴스" };
 const LABELS = {
   headline: "헤드카피", subheadline: "서브카피", points: "핵심 포인트", story: "스토리", specs: "스펙", usage_care: "사용·관리",
   faq: "FAQ", notice: "구매 전 안내", cards: "카드", caption: "캡션", hashtags: "해시태그",
-  title: "제목", body: "본문", label: "항목", value: "내용", q: "질문", a: "답변", role: "역할",
+  title: "제목", body: "본문", bullets: "목록 항목", label: "항목·꼬리표", value: "내용", q: "질문", a: "답변", role: "역할",
 };
 
 const readAsDataURL = (file) => new Promise((ok, fail) => {
@@ -142,7 +142,7 @@ function Editor({ value, onChange, path = "" }) {
       : <input value={value} onChange={(e) => onChange(e.target.value)} />;
   }
   if (Array.isArray(value)) {
-    const blank = value.length && typeof value[0] === "object" ? Object.fromEntries(Object.keys(value[0]).map((k) => [k, k === "role" ? "point" : ""])) : "";
+    const blank = value.length && typeof value[0] === "object" ? Object.fromEntries(Object.entries(value[0]).map(([k, v]) => [k, k === "role" ? "point" : Array.isArray(v) ? [] : ""])) : "";
     return (
       <div className="list">
         {value.map((v, i) => (
@@ -167,10 +167,10 @@ function Editor({ value, onChange, path = "" }) {
 }
 
 // ------------------------------------------------------------------ 템플릿 (PNG로 그대로 저장되는 화면)
-function DetailTemplate({ data, product, nodeRef }) {
+function DetailTemplate({ data, product, theme, nodeRef }) {
   const imgs = product.images;
   return (
-    <div ref={nodeRef} className="tpl-detail">
+    <div ref={nodeRef} className="tpl-detail" style={THEMES[theme]}>
       <section className="d-hero">
         {imgs[0] && <img src={imgs[0]} alt="" />}
         <p className="d-cat">{product.category}</p>
@@ -212,19 +212,68 @@ function DetailTemplate({ data, product, nodeRef }) {
   );
 }
 
-function CardTemplate({ card, index, total, product, nodeRef }) {
-  const img = card.role === "cover" ? product.images[0] : product.images.length > 1 ? product.images[1 + ((index - 1) % (product.images.length - 1))] : null;
-  return (
-    <div ref={nodeRef} className={`tpl-card role-${card.role}`}>
-      {img && <img className="c-bg" src={img} alt="" />}
-      <div className="c-inner">
-        {card.role === "cover" && <p className="c-tag">{product.category || "NEW"}</p>}
-        {card.role !== "cover" && card.role !== "cta" && <p className="c-num">{String(index).padStart(2, "0")}</p>}
-        <h2>{card.title}</h2>
-        <p className="c-body">{card.body}</p>
-        {card.role === "cta" && product.price != null && <p className="c-price">{product.price.toLocaleString()}원</p>}
+// 색 테마: 템플릿 루트에 CSS 변수로 넣는다 (PNG에도 그대로 반영)
+export const THEMES = {
+  틸: { "--ac": "#0f766e", "--ac-soft": "#e3f2ef", "--ac-deep": "#0b3a36", "--ac-pop": "#5eead4" },
+  코랄: { "--ac": "#d9503a", "--ac-soft": "#fcebe6", "--ac-deep": "#4a1d14", "--ac-pop": "#ffb4a3" },
+  네이비: { "--ac": "#1d3a8a", "--ac-soft": "#e7ecfa", "--ac-deep": "#0e1b3d", "--ac-pop": "#93b4ff" },
+  베이지: { "--ac": "#9a6a2f", "--ac-soft": "#f5eee2", "--ac-deep": "#3a2813", "--ac-pop": "#f2cf96" },
+  모노: { "--ac": "#1f2328", "--ac-soft": "#f0f0ee", "--ac-deep": "#111111", "--ac-pop": "#d4d4d4" },
+};
+
+function CardTemplate({ card, index, total, product, theme, nodeRef }) {
+  const { role } = card;
+  const bullets = card.bullets || [];
+  const label = card.label ?? "";
+  // 표지는 대표 사진, 나머지 사진은 포인트 카드에 차례로 쓴다 (사진이 1장뿐이면 포인트 카드는 글자 디자인)
+  const others = product.images.slice(1);
+  const pointNo = role === "point" ? index : 0;
+  const img = role === "cover" ? product.images[0] : role === "point" && others.length ? others[(pointNo - 1) % others.length] : null;
+  const price = product.price != null ? `${product.price.toLocaleString()}원` : "";
+  const dots = (
+    <div className="c-dots">{Array.from({ length: total }, (_, i) => <i key={i} className={i === index ? "on" : ""} />)}</div>
+  );
+
+  if (role === "cover") {
+    return (
+      <div ref={nodeRef} className={`tpl-card c-cover ${img ? "has-img" : "no-img"}`} style={THEMES[theme]}>
+        {img && <img className="c-bg" src={img} alt="" />}
+        <div className="c-shade" />
+        {label && <span className="c-pill">{label}</span>}
+        <div className="c-cover-text">
+          <h2>{card.title}</h2>
+          {card.body && <p className="c-body">{card.body}</p>}
+          <p className="c-swipe">넘겨서 자세히 보기 →</p>
+        </div>
+        {dots}
       </div>
-      <p className="c-page">{index + 1} / {total}</p>
+    );
+  }
+  if (role === "cta") {
+    return (
+      <div ref={nodeRef} className="tpl-card c-cta" style={THEMES[theme]}>
+        {product.images[0] && <img className="c-cta-img" src={product.images[0]} alt="" />}
+        <div className="c-cta-text">
+          {label && <span className="c-pill light">{label}</span>}
+          <h2>{card.title}</h2>
+          {card.body && <p className="c-body">{card.body}</p>}
+          {price && <p className="c-price">{price}</p>}
+        </div>
+        {dots}
+      </div>
+    );
+  }
+  return (
+    <div ref={nodeRef} className={`tpl-card c-${role} ${img ? "has-img" : "no-img"}`} style={THEMES[theme]}>
+      {img ? <div className="c-photo"><img src={img} alt="" /></div> : <span className="c-big">{String(index).padStart(2, "0")}</span>}
+      <div className="c-text">
+        <span className="c-pill">{label || (role === "point" ? "POINT" : "INFO")}</span>
+        <h2>{card.title}</h2>
+        {card.body && <p className="c-body">{card.body}</p>}
+        {bullets.length > 0 && <ul className="c-list">{bullets.map((b, i) => <li key={i}>{b}</li>)}</ul>}
+      </div>
+      <p className="c-brand">{product.name}</p>
+      {dots}
     </div>
   );
 }
@@ -235,6 +284,8 @@ function ContentView({ content, product, onSaved }) {
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [theme, setTheme] = useState(() => { try { return localStorage.getItem("theme") in THEMES ? localStorage.getItem("theme") : "틸"; } catch { return "틸"; } });
+  const pickTheme = (t) => { setTheme(t); try { localStorage.setItem("theme", t); } catch { /* 무시 */ } };
   const detailRef = useRef(null);
   const cardRefs = useRef([]);
   useEffect(() => { setData(content.data); setEditing(false); setErr(""); }, [content]);
@@ -259,6 +310,9 @@ function ContentView({ content, product, onSaved }) {
       <div className="row between">
         <h3>{KIND[content.kind]} <small className="muted">#{content.id} · {content.tone} · {content.analyzer}</small></h3>
         <div className="row">
+          <select value={theme} onChange={(e) => pickTheme(e.target.value)} title="색 테마">
+            {Object.keys(THEMES).map((t) => <option key={t} value={t}>테마: {t}</option>)}
+          </select>
           <button className="ghost" onClick={() => (editing ? (setData(content.data), setEditing(false)) : setEditing(true))}>{editing ? "취소" : "문구 수정"}</button>
           {editing && <button onClick={save} disabled={busy}>저장</button>}
           <button onClick={download} disabled={busy || editing}>PNG 다운로드</button>
@@ -286,19 +340,19 @@ function ContentView({ content, product, onSaved }) {
       {/* PNG는 화면 밖의 원본 크기 복사본에서 만든다 (미리보기는 축소 표시) */}
       <div className="export-stage" aria-hidden="true">
         {content.kind === "detail"
-          ? <DetailTemplate data={data} product={product} nodeRef={detailRef} />
+          ? <DetailTemplate data={data} product={product} theme={theme} nodeRef={detailRef} />
           : data.cards.map((c, i) => (
-              <CardTemplate key={i} card={c} index={i} total={data.cards.length} product={product} nodeRef={(el) => (cardRefs.current[i] = el)} />
+              <CardTemplate key={i} card={c} index={i} total={data.cards.length} product={product} theme={theme} nodeRef={(el) => (cardRefs.current[i] = el)} />
             ))}
       </div>
       {content.kind === "detail" ? (
-        <div className="preview detail-scale"><div className="zoom"><DetailTemplate data={data} product={product} /></div></div>
+        <div className="preview detail-scale"><div className="zoom"><DetailTemplate data={data} product={product} theme={theme} /></div></div>
       ) : (
         <>
           <div className="preview cards">
             {data.cards.map((c, i) => (
               <div key={i} className="card-scale">
-                <div className="zoom"><CardTemplate card={c} index={i} total={data.cards.length} product={product} /></div>
+                <div className="zoom"><CardTemplate card={c} index={i} total={data.cards.length} product={product} theme={theme} /></div>
               </div>
             ))}
           </div>

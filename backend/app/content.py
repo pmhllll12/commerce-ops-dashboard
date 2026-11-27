@@ -60,9 +60,13 @@ CARDNEWS_PROMPT = """# 역할
 
 ## 출력
 - `cards`: 요청한 장수만큼. 순서는 표지(cover) 1장 → 포인트(point)·정보(info) → 마지막 구매 유도(cta) 1장.
+  입력 정보가 적어 장수를 채우기 어려우면 같은 내용을 반복하지 말고 장수를 줄입니다.
   - `role`: cover | point | info | cta
-  - `title`: 카드 제목 (18자 이내, 한눈에 읽히게)
-  - `body`: 본문 (60자 이내, 1~2문장). cover는 짧은 부제, cta는 구매 안내
+  - `label`: 카드 위에 작게 붙는 꼬리표 (8자 이내). 예: 카테고리, "POINT", "소재", "사이즈", "관리 방법", "추천 대상"
+  - `title`: 카드 제목 (18자 이내, 한눈에 읽히게). 본문을 되풀이하지 않습니다.
+  - `body`: 본문 (60자 이내, 1~2문장). cover는 짧은 부제, point는 그 특징이 고객에게 주는 쓸모, cta는 구매 안내
+  - `bullets`: 카드에 목록으로 보여 줄 짧은 항목 0~4개 (각 20자 이내, 입력 그대로). 소재·사이즈·관리법·구성처럼
+    나열하는 정보가 있는 info 카드에 씁니다. cover·cta는 빈 목록
 - `caption`: 게시글 캡션 (3~5문장)
 - `hashtags`: 해시태그 5~10개 (# 없이 단어만, 띄어쓰기 없이)
 - `missing_info`: 카드뉴스에 넣고 싶었지만 입력에 없어서 뺀 정보
@@ -94,8 +98,9 @@ CARDNEWS_SCHEMA = {
     "properties": {
         "cards": {"type": "array", "items": {
             "type": "object",
-            "properties": {"role": {"type": "string", "enum": ["cover", "point", "info", "cta"]}, "title": _STR, "body": _STR},
-            "required": ["role", "title", "body"], "additionalProperties": False}},
+            "properties": {"role": {"type": "string", "enum": ["cover", "point", "info", "cta"]}, "label": _STR,
+                           "title": _STR, "body": _STR, "bullets": _STR_LIST},
+            "required": ["role", "label", "title", "body", "bullets"], "additionalProperties": False}},
         "caption": _STR,
         "hashtags": _STR_LIST,
         "missing_info": _STR_LIST,
@@ -190,13 +195,24 @@ def _rules_detail(p: dict) -> dict:
     }
 
 
+def _card(role: str, label: str, title: str, body: str = "", bullets: Optional[list] = None) -> dict:
+    return {"role": role, "label": label, "title": title, "body": body, "bullets": bullets or []}
+
+
 def _rules_cardnews(p: dict, n_cards: int) -> dict:
+    """입력 칸을 카드로 옮긴다: 표지 → 특징별 포인트 → 소재·사이즈·관리·추천·주의 정보 → 구매 유도."""
     feats = _lines(p.get("features"))
-    price = f"{p['price']:,}원" if isinstance(p.get("price"), int) else ""
-    cards = [{"role": "cover", "title": p["name"][:18], "body": feats[0] if feats else (p.get("category") or "")}]
-    for f in feats[: max(0, n_cards - 2)]:
-        cards.append({"role": "point", "title": f[:18], "body": f})
-    cards.append({"role": "cta", "title": "지금 만나보세요", "body": price})
+    cover = _card("cover", p.get("category") or "NEW", p["name"][:18], " · ".join(feats[:2]))
+    middle = [_card("point", f"POINT {i}", f[:18]) for i, f in enumerate(feats, 1)]
+    for key, label, title in (("materials", "소재", "소재·구성"), ("sizes", "사이즈", "사이즈·용량"),
+                              ("care", "관리 방법", "이렇게 관리하세요"), ("notes", "확인", "구매 전 확인해 주세요")):
+        items = _lines(p.get(key))
+        if items:
+            middle.append(_card("info", label, title, "", items[:4]))
+    if p.get("target"):
+        middle.append(_card("info", "추천 대상", "이런 분께 추천해요", p["target"]))
+    cta = _card("cta", "SHOP", "지금 만나보세요", p["name"])
+    cards = [cover, *middle[: max(0, n_cards - 2)], cta]
     tags = [t for t in (p.get("category"), re.sub(r"\s+", "", p["name"])) if t]
     return {"cards": cards, "caption": " ".join(feats[:3]) or p["name"], "hashtags": tags,
             "missing_info": [] if feats else ["특징"]}
@@ -209,6 +225,10 @@ def _fit_cards(data: dict, n_cards: int) -> dict:
         cards = cards[: n_cards - 1] + [next((c for c in reversed(cards) if c["role"] == "cta"), cards[-1])]
     if cards and cards[0]["role"] != "cover":
         cards[0] = {**cards[0], "role": "cover"}
+    for c in cards:  # 제목을 그대로 되풀이한 본문은 지운다
+        if c["body"].strip() == c["title"].strip():
+            c["body"] = ""
+        c["bullets"] = [b for b in c.get("bullets", []) if b.strip()][:4]
     data["cards"] = cards
     data["hashtags"] = [h.lstrip("#").replace(" ", "") for h in data["hashtags"] if h.strip("# ")][:10]
     return data
