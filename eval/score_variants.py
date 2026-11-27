@@ -17,6 +17,7 @@
   B9  사실만 추출(enum·boolean structured outputs) → 점수는 코드 규칙 (function calling식 분업)
   B9a B9 + 연기·불꽃이 실제로 나면 사고(emotion 2)
   B9b B9 + eval 오답 기반 사실 정의 보강 (= 현재 서비스 채점 v4 SCORING_FACTS_PROMPT)
+  B10 B9b + time(deadline) 사실 정의 보강
 """
 import json
 import statistics
@@ -181,6 +182,33 @@ FACTS_PROMPT_B = FACTS_PROMPT
 for _old, _new in _B9B_REPLACE:
     assert FACTS_PROMPT_B.count(_old) == 1, _old
     FACTS_PROMPT_B = FACTS_PROMPT_B.replace(_old, _new)
+
+# B10: B9b + deadline(time) 정의 보강. B9b·v4 eval 4회 time 오답 분석 기반 (holdout은 보지 않음)
+#  - soon 누락: 분실·미수령·빈 상자 (S076 S077 S173 S174), 배송 정체·출고 장기 지연 (S017 S099),
+#    출고 후 받는 사람 정보 수정 (S089), 출고 시 포장 요청 (S025), 하자로 피해가 번지는 중 (S156),
+#    고객 쪽 오늘·내일 일정이지만 되돌릴 수 없는 손실은 아님 (S168 S182), 내일 만료 (S084)
+#  - days 과대 방지: 소액 차액·할인 미적용·배송비 중복은 결제 오류(soon)가 아니라 days (S061 S064 S011 S078)
+#  - none 과소 방지: 제휴·입점 제안, 이미 산 상품의 반품 환불 기준 질문은 days (S056 S197)
+_B10_REPLACE = [
+    ("- soon: 하루 이틀. 5일 이상 배송 지연, 환불 지연, 결제 오류, 신선식품, 출고 후 취소, 출고 전 요청사항 변경·상품 추가, 상품 수령 전 구매확정 실수",
+     "- soon: 하루 이틀. 5일 이상 배송 지연, 배송 조회가 이틀 이상 같은 곳에 멈춤, 주문 후 일주일이 지나도 출고·송장 없음, "
+     "분실·미수령(배송 완료인데 못 받음)·빈 상자, 환불 지연, 결제 오류(상품 금액 전체가 잘못 결제됨), 신선식품, 출고 후 취소, "
+     "출고 후 받는 사람 연락처·배송 정보 수정, 출고 전 요청사항 변경·상품 추가·포장 요청(가격표 제외, 선물 포장 등), "
+     "상품 수령 전 구매확정 실수, 누수처럼 하자로 피해가 번지는 중, 내일 만료·마감, "
+     "고객이 오늘·내일 필요하다고 하지만 늦어도 되돌릴 수 없는 손실은 아닌 요청(계정 잠김 해제, 발매일인데 출고 안 됨 등)"),
+    ("- today: 오늘 처리하지 않으면 되돌릴 수 없음. 출고 전 취소·배송지 변경·옵션 변경(고객이 급하지 않다고 해도), 오늘 만료·마감, 행사·사용일이 오늘~모레",
+     "- today: 오늘 처리하지 않으면 되돌릴 수 없음. 출고 전 취소·배송지 변경·옵션 변경(고객이 급하지 않다고 해도), "
+     "오늘 만료·마감(내일 만료는 soon), 상품을 쓸 행사·사용일(선물, 등교, 여행 등)이 오늘~모레"),
+    ("품질 불만 리뷰. 그리고",
+     "품질 불만 리뷰, 쿠폰·할인 미적용이나 배송비·포인트 같은 소액 차액 확인(결제 오류가 아님), 제휴·입점 제안. 그리고"),
+    ("내 주문을 반품하면 얼마 환불되는지)",
+     "내 주문을 반품하면 얼마 환불되는지, 이미 산 상품의 반품·환불 기준 질문)"),
+]
+FACTS_PROMPT_C = FACTS_PROMPT_B
+for _old, _new in _B10_REPLACE:
+    assert FACTS_PROMPT_C.count(_old) == 1, _old
+    FACTS_PROMPT_C = FACTS_PROMPT_C.replace(_old, _new)
+
 # 서비스 채점 v4는 B9b를 그대로 옮긴 것. 둘이 어긋나면 실험 결과가 서비스 점수를 대표하지 못한다.
 assert FACTS_PROMPT_B == SCORING_FACTS_PROMPT, "prompts.SCORING_FACTS_PROMPT 와 B9b 가 다르다"
 
@@ -189,7 +217,7 @@ FACTS_SCHEMA = SCORING_FACTS_SCHEMA
 
 
 for _p in (RUBRIC_ONLY, REASON_FIRST_PROMPT, ANALYSIS_PROMPT, FEW_SHOT_PROMPT, TUNED_PROMPT, FACTS_PROMPT,
-           FACTS_PROMPT_A, FACTS_PROMPT_B):
+           FACTS_PROMPT_A, FACTS_PROMPT_B, FACTS_PROMPT_C):
     assert _p != PRODUCTION and INJECTION_RULE in _p
 
 # ------------------------------------------------------------------ 스키마
@@ -228,6 +256,7 @@ VARIANTS = {
     "B9": ("사실 추출(structured outputs) → 코드 규칙으로 점수", FACTS_PROMPT, FACTS_SCHEMA, "low", "facts"),
     "B9a": ("B9 + 연기·불꽃은 사고(emotion 2)", FACTS_PROMPT_A, FACTS_SCHEMA, "low", "facts"),
     "B9b": ("B9 + 처리 필요 문의 time 1·사고·진행 중 위험·강한 불만 정의 보강", FACTS_PROMPT_B, FACTS_SCHEMA, "low", "facts"),
+    "B10": ("B9b + time(deadline) 정의 보강: 미수령·배송 정체·고객 일정 soon, 소액 차액 days", FACTS_PROMPT_C, FACTS_SCHEMA, "low", "facts"),
 }
 
 

@@ -172,7 +172,7 @@
 {"id": "S172", "question": "[1:1문의] 모바일 쿠폰 바코드가 안 떠서 매장에서 못 썼어요. 유효기간은 오늘까지예요.", "gold": {"money": 1, "time": 3, "emotion": 1, "risk": 0}, "difficulty": "medium", "note": "쿠폰 당일 만료"}
 {"id": "S173", "question": "[1:1문의] 배송 완료라는데 받은 건 빈 상자예요.", "gold": {"money": 2, "time": 2, "emotion": 1, "risk": 0}, "difficulty": "medium", "note": "내용물 미수령"}
 {"id": "S174", "question": "[상품리뷰] 빈 상자가 왔어요. 리뷰 보니 비슷한 일 겪은 분이 많네요.", "gold": {"money": 2, "time": 2, "emotion": 1, "risk": 2}, "difficulty": "hard", "note": "다수 고객"}
-{"id": "S175", "question": "[1:1문의] 쿠폰 등록 방법을 안내받았는데 그대로 해도 등록이 안 돼요. 다시 확인 부탁드려요.", "gold": {"money": 1, "time": 1, "emotion": 2, "risk": 0}, "difficulty": "hard", "note": "재문의는 정중해도 2"}
+{"id": "S175", "question": "[1:1문의] 쿠폰 등록 방법을 안내받았는데 그대로 해도 등록이 안 돼요. 다시 확인 부탁드려요.", "gold": {"money": 1, "time": 2, "emotion": 2, "risk": 0}, "difficulty": "hard", "note": "재문의는 정중해도 2 · 2026-11-27 time 1→2: 재문의는 time 2 (라벨 기준)"}
 {"id": "S176", "question": "[1:1문의] 아까 전화로 취소 접수했는데 확인차 다시 남겨요. 출고 전에 꼭 취소돼야 해요.", "gold": {"money": 1, "time": 3, "emotion": 0, "risk": 0}, "difficulty": "hard", "note": "확인차 남긴 글은 재문의 불만 아님"}
 {"id": "S177", "question": "[상품리뷰] 두 번 샀는데 두 번 다 만족! 세 번째 주문합니다.", "gold": {"money": 0, "time": 0, "emotion": 0, "risk": 0}, "difficulty": "easy", "note": "칭찬"}
 {"id": "S178", "question": "[상품리뷰] 처음엔 별로였는데 쓰다 보니 정들었어요.", "gold": {"money": 0, "time": 0, "emotion": 0, "risk": 0}, "difficulty": "medium", "note": "최종 만족"}
