@@ -598,7 +598,7 @@ export default function ContentStudio() {
                 ))}
               </div>
             )}
-            {content ? <ContentView content={content} product={product} onSaved={() => load(product.id)} />
+            {content ? <ContentView key={content.id} content={content} product={product} onSaved={() => load(product.id)} />
               : <div className="panel muted">상세페이지나 카드뉴스를 생성하면 여기에 미리보기가 나옵니다.</div>}
           </>
         ) : <div className="panel muted">오른쪽에서 상품을 등록하거나 목록에서 선택하세요.</div>}
