@@ -32,8 +32,8 @@ const readAsDataURL = (file) => new Promise((ok, fail) => {
   r.readAsDataURL(file);
 });
 
-async function downloadPng(node, filename) {
-  const url = await toPng(node, { pixelRatio: 1, cacheBust: true });
+async function downloadPng(node, filename, pixelRatio = 1) {
+  const url = await toPng(node, { pixelRatio, cacheBust: true });
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;
@@ -379,6 +379,8 @@ function MagazineTemplate({ data, product, theme, nodeRef }) {
 }
 
 export const LAYOUTS = { 매거진: MagazineTemplate, 기본: DetailTemplate };
+// 모바일 폭(390px) 레이아웃은 PNG를 3배(1170px)로 저장해 선명하게 한다
+const MOBILE_LAYOUTS = new Set(["매거진"]);
 
 // 색 테마: 템플릿 루트에 CSS 변수로 넣는다 (PNG에도 그대로 반영)
 export const THEMES = {
@@ -457,6 +459,7 @@ function ContentView({ content, product, onSaved }) {
   const [layout, setLayout] = useState(() => { try { return localStorage.getItem("detailLayout") in LAYOUTS ? localStorage.getItem("detailLayout") : "매거진"; } catch { return "매거진"; } });
   const pickLayout = (l) => { setLayout(l); try { localStorage.setItem("detailLayout", l); } catch { /* 무시 */ } };
   const Detail = LAYOUTS[layout];
+  const mobile = MOBILE_LAYOUTS.has(layout);
   const detailRef = useRef(null);
   const cardRefs = useRef([]);
   useEffect(() => { setData(content.data); setEditing(false); setErr(""); }, [content]);
@@ -470,7 +473,7 @@ function ContentView({ content, product, onSaved }) {
     setBusy(true); setErr("");
     try {
       const base = product.name.replace(/[\\/:*?"<>|\s]+/g, "_");
-      if (content.kind === "detail") await downloadPng(detailRef.current, `${base}_상세페이지.png`);
+      if (content.kind === "detail") await downloadPng(detailRef.current, `${base}_상세페이지.png`, mobile ? 3 : 1);
       else for (let i = 0; i < data.cards.length; i++) await downloadPng(cardRefs.current[i], `${base}_카드${i + 1}.png`);
     } catch (e) { setErr("PNG 변환 실패: " + e.message); } finally { setBusy(false); }
   };
@@ -483,7 +486,7 @@ function ContentView({ content, product, onSaved }) {
         <div className="row">
           {content.kind === "detail" && (
             <select value={layout} onChange={(e) => pickLayout(e.target.value)} title="레이아웃">
-              {Object.keys(LAYOUTS).map((l) => <option key={l} value={l}>레이아웃: {l}</option>)}
+              {Object.keys(LAYOUTS).map((l) => <option key={l} value={l}>레이아웃: {l}{MOBILE_LAYOUTS.has(l) ? " (모바일)" : " (PC 860)"}</option>)}
             </select>
           )}
           <select value={theme} onChange={(e) => pickTheme(e.target.value)} title="색 테마">
@@ -522,7 +525,7 @@ function ContentView({ content, product, onSaved }) {
             ))}
       </div>
       {content.kind === "detail" ? (
-        <div className="preview detail-scale"><div className="zoom"><Detail data={data} product={product} theme={theme} /></div></div>
+        <div className={`preview detail-scale ${mobile ? "mobile" : ""}`}><div className="zoom"><Detail data={data} product={product} theme={theme} /></div></div>
       ) : (
         <>
           <div className="preview cards">
