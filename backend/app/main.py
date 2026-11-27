@@ -4,9 +4,11 @@ from typing import Literal, Optional
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, model_validator
 
 from . import llm, priority
+from .content_api import UPLOAD_DIR, router as content_router
 from .db import connect, init_db, row_to_item
 from .seed import seed_if_empty
 
@@ -20,6 +22,9 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="Commerce Ops API", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allow_methods=["*"], allow_headers=["*"])
+app.include_router(content_router)  # 콘텐츠 제작 (상품·상세페이지·카드뉴스)
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 
 
 class ItemIn(BaseModel):

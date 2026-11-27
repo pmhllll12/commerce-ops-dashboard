@@ -21,3 +21,6 @@ backend/*.db
 
 # 평가 실행 결과 (실행마다 생성됨)
 eval/results/
+
+# 업로드한 상품 사진
+backend/uploads/

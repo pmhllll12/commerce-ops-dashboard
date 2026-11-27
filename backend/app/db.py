@@ -37,6 +37,32 @@ CREATE TABLE IF NOT EXISTS items (
     priority_detail TEXT,
     answer         TEXT
 );
+CREATE TABLE IF NOT EXISTS products (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    name       TEXT NOT NULL,
+    price      INTEGER,
+    category   TEXT,
+    features   TEXT,
+    materials  TEXT,
+    sizes      TEXT,
+    care       TEXT,
+    target     TEXT,
+    notes      TEXT,
+    images     TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS contents (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    product_id INTEGER NOT NULL REFERENCES products(id),
+    kind       TEXT NOT NULL CHECK (kind IN ('detail','cardnews')),
+    tone       TEXT,
+    data       TEXT NOT NULL,
+    warnings   TEXT NOT NULL DEFAULT '[]',
+    analyzer   TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 """
 
 

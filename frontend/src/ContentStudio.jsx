@@ -1,0 +1,363 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { toPng } from "html-to-image";
+
+const api = async (path, opts) => {
+  const res = await fetch(`/api${path}`, { headers: { "Content-Type": "application/json" }, ...opts });
+  if (!res.ok) {
+    let msg = await res.text();
+    try { msg = JSON.parse(msg).detail ?? msg; } catch { /* 원문 그대로 */ }
+    throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
+  }
+  return res.json();
+};
+
+const EMPTY = { name: "", price: "", category: "", features: "", materials: "", sizes: "", care: "", target: "", notes: "" };
+const FIELDS = [
+  ["name", "상품명 *", "input"], ["price", "판매가(원)", "input"], ["category", "카테고리", "input"],
+  ["features", "특징 (한 줄에 하나)", "area"], ["materials", "소재·구성", "input"], ["sizes", "사이즈·용량", "input"],
+  ["care", "사용·관리 방법", "area"], ["target", "추천 대상", "input"], ["notes", "주의사항·기타", "area"],
+];
+const TONES = ["기본", "감성", "전문", "친근"];
+const KIND = { detail: "상세페이지", cardnews: "카드뉴스" };
+const LABELS = {
+  headline: "헤드카피", subheadline: "서브카피", points: "핵심 포인트", story: "스토리", specs: "스펙", usage_care: "사용·관리",
+  faq: "FAQ", notice: "구매 전 안내", cards: "카드", caption: "캡션", hashtags: "해시태그",
+  title: "제목", body: "본문", label: "항목", value: "내용", q: "질문", a: "답변", role: "역할",
+};
+
+const readAsDataURL = (file) => new Promise((ok, fail) => {
+  const r = new FileReader();
+  r.onload = () => ok(r.result);
+  r.onerror = () => fail(r.error);
+  r.readAsDataURL(file);
+});
+
+async function downloadPng(node, filename) {
+  const url = await toPng(node, { pixelRatio: 1, cacheBust: true });
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+}
+
+// ------------------------------------------------------------------ 상품 입력
+function ProductForm({ product, onSaved }) {
+  const [f, setF] = useState(EMPTY);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    setF(product ? Object.fromEntries(Object.keys(EMPTY).map((k) => [k, product[k] ?? ""])) : EMPTY);
+    setErr("");
+  }, [product?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- 사진 업로드 후 다시 불러와도 입력 중인 값은 유지
+
+  const body = () => ({ ...f, price: f.price === "" ? null : Number(String(f.price).replace(/[^\d]/g, "")) });
+  const save = async () => {
+    setBusy(true); setErr("");
+    try {
+      const p = product
+        ? await api(`/products/${product.id}`, { method: "PUT", body: JSON.stringify(body()) })
+        : await api("/products", { method: "POST", body: JSON.stringify(body()) });
+      onSaved(p.id);
+    } catch (e) { setErr(e.message); } finally { setBusy(false); }
+  };
+  const upload = async (files) => {
+    setBusy(true); setErr("");
+    try {
+      for (const file of files) {
+        await api(`/products/${product.id}/images`, { method: "POST", body: JSON.stringify({ filename: file.name, data: await readAsDataURL(file) }) });
+      }
+      onSaved(product.id);
+    } catch (e) { setErr(e.message); } finally { setBusy(false); }
+  };
+  const removeImage = async (url) => {
+    await api(`/products/${product.id}`, { method: "PUT", body: JSON.stringify({ ...body(), images: product.images.filter((u) => u !== url) }) });
+    onSaved(product.id);
+  };
+
+  return (
+    <div className="panel">
+      <h3>{product ? "상품 정보 수정" : "새 상품 등록"}</h3>
+      {FIELDS.map(([k, label, type]) => (
+        <label key={k} className="field">
+          <span>{label}</span>
+          {type === "area"
+            ? <textarea rows={3} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
+            : <input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />}
+        </label>
+      ))}
+      <p className="muted small">입력한 내용만 문구에 쓰입니다. 소재·사이즈처럼 비워 둔 항목은 지어내지 않고 '입력에 없는 정보'로 알려 줍니다.</p>
+      {product && (
+        <>
+          <h4>사진 ({product.images.length}/10)</h4>
+          <div className="thumbs">
+            {product.images.map((u) => (
+              <div key={u} className="thumb"><img src={u} alt="" /><button className="ghost x" onClick={() => removeImage(u)} title="삭제">×</button></div>
+            ))}
+          </div>
+          <input type="file" accept="image/png,image/jpeg,image/webp" multiple disabled={busy}
+            onChange={(e) => { upload([...e.target.files]); e.target.value = ""; }} />
+        </>
+      )}
+      {err && <div className="error">{err}</div>}
+      <div className="row" style={{ marginTop: 8 }}>
+        <button onClick={save} disabled={busy || !f.name.trim()}>{product ? "저장" : "등록"}</button>
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ 문구 편집 (스키마 모양 그대로)
+function Editor({ value, onChange, path = "" }) {
+  if (typeof value === "string") {
+    const long = value.length > 40 || ["body", "story", "caption", "a"].includes(path);
+    return long
+      ? <textarea rows={2} value={value} onChange={(e) => onChange(e.target.value)} />
+      : <input value={value} onChange={(e) => onChange(e.target.value)} />;
+  }
+  if (Array.isArray(value)) {
+    const blank = value.length && typeof value[0] === "object" ? Object.fromEntries(Object.keys(value[0]).map((k) => [k, k === "role" ? "point" : ""])) : "";
+    return (
+      <div className="list">
+        {value.map((v, i) => (
+          <div key={i} className="list-item">
+            <Editor value={v} path={path} onChange={(nv) => onChange(value.map((x, j) => (j === i ? nv : x)))} />
+            <button className="ghost x" title="삭제" onClick={() => onChange(value.filter((_, j) => j !== i))}>×</button>
+          </div>
+        ))}
+        <button className="ghost small" onClick={() => onChange([...value, blank])}>+ 추가</button>
+      </div>
+    );
+  }
+  return (
+    <div className="obj">
+      {Object.entries(value).map(([k, v]) => k === "role"
+        ? <select key={k} value={v} onChange={(e) => onChange({ ...value, role: e.target.value })}>
+            {["cover", "point", "info", "cta"].map((r) => <option key={r}>{r}</option>)}
+          </select>
+        : <label key={k} className="field"><span>{LABELS[k] || k}</span><Editor value={v} path={k} onChange={(nv) => onChange({ ...value, [k]: nv })} /></label>)}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ 템플릿 (PNG로 그대로 저장되는 화면)
+function DetailTemplate({ data, product, nodeRef }) {
+  const imgs = product.images;
+  return (
+    <div ref={nodeRef} className="tpl-detail">
+      <section className="d-hero">
+        {imgs[0] && <img src={imgs[0]} alt="" />}
+        <p className="d-cat">{product.category}</p>
+        <h1>{data.headline}</h1>
+        <p className="d-sub">{data.subheadline}</p>
+        {product.price != null && <p className="d-price">{product.price.toLocaleString()}원</p>}
+      </section>
+      {data.points.length > 0 && (
+        <section className="d-points">
+          <h2>POINT</h2>
+          {data.points.map((p, i) => (
+            <div key={i} className="d-point">
+              {imgs[i + 1] && <img src={imgs[i + 1]} alt="" />}
+              <span className="d-num">{String(i + 1).padStart(2, "0")}</span>
+              <h3>{p.title}</h3>
+              <p>{p.body}</p>
+            </div>
+          ))}
+        </section>
+      )}
+      {data.story && <section className="d-story"><p>{data.story}</p></section>}
+      {data.specs.length > 0 && (
+        <section className="d-specs"><h2>상품 정보</h2>
+          <table><tbody>{data.specs.map((s, i) => <tr key={i}><th>{s.label}</th><td>{s.value}</td></tr>)}</tbody></table>
+        </section>
+      )}
+      {data.usage_care.length > 0 && (
+        <section className="d-care"><h2>사용·관리 방법</h2><ul>{data.usage_care.map((s, i) => <li key={i}>{s}</li>)}</ul></section>
+      )}
+      {data.faq.length > 0 && (
+        <section className="d-faq"><h2>FAQ</h2>
+          {data.faq.map((f, i) => <div key={i} className="d-qa"><p className="q">Q. {f.q}</p><p className="a">A. {f.a}</p></div>)}
+        </section>
+      )}
+      {data.notice.length > 0 && (
+        <section className="d-notice"><h2>구매 전 확인해 주세요</h2><ul>{data.notice.map((s, i) => <li key={i}>{s}</li>)}</ul></section>
+      )}
+    </div>
+  );
+}
+
+function CardTemplate({ card, index, total, product, nodeRef }) {
+  const img = card.role === "cover" ? product.images[0] : product.images.length > 1 ? product.images[1 + ((index - 1) % (product.images.length - 1))] : null;
+  return (
+    <div ref={nodeRef} className={`tpl-card role-${card.role}`}>
+      {img && <img className="c-bg" src={img} alt="" />}
+      <div className="c-inner">
+        {card.role === "cover" && <p className="c-tag">{product.category || "NEW"}</p>}
+        {card.role !== "cover" && card.role !== "cta" && <p className="c-num">{String(index).padStart(2, "0")}</p>}
+        <h2>{card.title}</h2>
+        <p className="c-body">{card.body}</p>
+        {card.role === "cta" && product.price != null && <p className="c-price">{product.price.toLocaleString()}원</p>}
+      </div>
+      <p className="c-page">{index + 1} / {total}</p>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ 결과 보기
+function ContentView({ content, product, onSaved }) {
+  const [data, setData] = useState(content.data);
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const detailRef = useRef(null);
+  const cardRefs = useRef([]);
+  useEffect(() => { setData(content.data); setEditing(false); setErr(""); }, [content]);
+
+  const save = async () => {
+    setBusy(true); setErr("");
+    try { await api(`/contents/${content.id}`, { method: "PUT", body: JSON.stringify({ data }) }); onSaved(); setEditing(false); }
+    catch (e) { setErr(e.message); } finally { setBusy(false); }
+  };
+  const download = async () => {
+    setBusy(true); setErr("");
+    try {
+      const base = product.name.replace(/[\\/:*?"<>|\s]+/g, "_");
+      if (content.kind === "detail") await downloadPng(detailRef.current, `${base}_상세페이지.png`);
+      else for (let i = 0; i < data.cards.length; i++) await downloadPng(cardRefs.current[i], `${base}_카드${i + 1}.png`);
+    } catch (e) { setErr("PNG 변환 실패: " + e.message); } finally { setBusy(false); }
+  };
+  const editable = Object.fromEntries(Object.entries(data).filter(([k]) => k !== "missing_info"));
+
+  return (
+    <div className="panel">
+      <div className="row between">
+        <h3>{KIND[content.kind]} <small className="muted">#{content.id} · {content.tone} · {content.analyzer}</small></h3>
+        <div className="row">
+          <button className="ghost" onClick={() => (editing ? (setData(content.data), setEditing(false)) : setEditing(true))}>{editing ? "취소" : "문구 수정"}</button>
+          {editing && <button onClick={save} disabled={busy}>저장</button>}
+          <button onClick={download} disabled={busy || editing}>PNG 다운로드</button>
+        </div>
+      </div>
+      {content.analyzer !== "claude-haiku-5-5" && <p className="warn-box">AI 생성이 불가해 입력값으로 채운 기본 문구입니다 ({content.analyzer}).</p>}
+      {content.warnings.length > 0 && (
+        <div className="warn-box">
+          <b>확인이 필요한 표현</b>
+          <ul>{content.warnings.map((w, i) => (
+            <li key={i}>{w.type === "banned" ? `과장·금지 표현 "${w.text}"` : `입력에 없는 숫자 "${w.text}"`} — <span className="muted">{w.where}</span></li>
+          ))}</ul>
+        </div>
+      )}
+      {data.missing_info?.length > 0 && <p className="muted small">입력에 없어서 비워 둔 정보: {data.missing_info.join(", ")}</p>}
+      {err && <div className="error">{err}</div>}
+      {editing && (
+        <div className="editor">
+          {Object.entries(editable).map(([k, v]) => (
+            <label key={k} className="field block"><span>{LABELS[k] || k}</span>
+              <Editor value={v} path={k} onChange={(nv) => setData({ ...data, [k]: nv })} /></label>
+          ))}
+        </div>
+      )}
+      {/* PNG는 화면 밖의 원본 크기 복사본에서 만든다 (미리보기는 축소 표시) */}
+      <div className="export-stage" aria-hidden="true">
+        {content.kind === "detail"
+          ? <DetailTemplate data={data} product={product} nodeRef={detailRef} />
+          : data.cards.map((c, i) => (
+              <CardTemplate key={i} card={c} index={i} total={data.cards.length} product={product} nodeRef={(el) => (cardRefs.current[i] = el)} />
+            ))}
+      </div>
+      {content.kind === "detail" ? (
+        <div className="preview detail-scale"><div className="zoom"><DetailTemplate data={data} product={product} /></div></div>
+      ) : (
+        <>
+          <div className="preview cards">
+            {data.cards.map((c, i) => (
+              <div key={i} className="card-scale">
+                <div className="zoom"><CardTemplate card={c} index={i} total={data.cards.length} product={product} /></div>
+              </div>
+            ))}
+          </div>
+          <h4>캡션</h4>
+          <p className="reply">{data.caption}{"\n\n"}{data.hashtags.map((h) => `#${h}`).join(" ")}</p>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ 탭 전체
+export default function ContentStudio() {
+  const [products, setProducts] = useState([]);
+  const [selId, setSelId] = useState(null);
+  const [product, setProduct] = useState(null);
+  const [contentId, setContentId] = useState(null);
+  const [opt, setOpt] = useState({ tone: "기본", cards: 6 });
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+
+  const load = useCallback(async (id = selId) => {
+    try {
+      setProducts(await api("/products"));
+      setProduct(id ? await api(`/products/${id}`) : null);
+      setErr("");
+    } catch (e) { setErr("백엔드(localhost:8000)에 연결할 수 없습니다. " + e.message); }
+  }, [selId]);
+  useEffect(() => { load(); }, [load]);
+
+  const generate = async (kind) => {
+    setBusy(kind); setErr("");
+    try {
+      const c = await api(`/products/${product.id}/${kind === "detail" ? "detail-page" : "card-news"}`, { method: "POST", body: JSON.stringify(opt) });
+      await load(product.id);
+      setContentId(c.id);
+    } catch (e) { setErr(e.message); } finally { setBusy(""); }
+  };
+  const content = product?.contents?.find((c) => c.id === contentId) || product?.contents?.[0];
+
+  return (
+    <div className="grid studio">
+      <section>
+        {err && <div className="error">{err}</div>}
+        {product ? (
+          <>
+            <div className="panel row between wrap">
+              <b>{product.name}</b>
+              <div className="row wrap">
+                <select value={opt.tone} onChange={(e) => setOpt({ ...opt, tone: e.target.value })}>{TONES.map((t) => <option key={t}>{t}</option>)}</select>
+                <select value={opt.cards} onChange={(e) => setOpt({ ...opt, cards: Number(e.target.value) })}>
+                  {[3, 4, 5, 6, 7, 8, 9, 10].map((n) => <option key={n} value={n}>카드 {n}장</option>)}
+                </select>
+                <button onClick={() => generate("detail")} disabled={!!busy}>{busy === "detail" ? "생성 중…" : "상세페이지 생성"}</button>
+                <button onClick={() => generate("cardnews")} disabled={!!busy}>{busy === "cardnews" ? "생성 중…" : "카드뉴스 생성"}</button>
+              </div>
+            </div>
+            {product.contents.length > 0 && (
+              <div className="row wrap history">
+                {product.contents.map((c) => (
+                  <button key={c.id} className={c.id === content?.id ? "" : "ghost"} onClick={() => setContentId(c.id)}>
+                    {KIND[c.kind]} #{c.id}{c.warnings.length ? ` ⚠${c.warnings.length}` : ""}
+                  </button>
+                ))}
+              </div>
+            )}
+            {content ? <ContentView content={content} product={product} onSaved={() => load(product.id)} />
+              : <div className="panel muted">상세페이지나 카드뉴스를 생성하면 여기에 미리보기가 나옵니다.</div>}
+          </>
+        ) : <div className="panel muted">오른쪽에서 상품을 등록하거나 목록에서 선택하세요.</div>}
+      </section>
+      <aside>
+        <div className="panel">
+          <div className="row between"><h3>상품</h3><button className="ghost" onClick={() => { setSelId(null); setContentId(null); }}>+ 새 상품</button></div>
+          <ul className="plist">
+            {products.map((p) => (
+              <li key={p.id} className={p.id === selId ? "sel" : ""} onClick={() => { setSelId(p.id); setContentId(null); }}>
+                {p.images[0] ? <img src={p.images[0]} alt="" /> : <span className="noimg" />}
+                <span>{p.name}</span>
+              </li>
+            ))}
+            {!products.length && <li className="muted">등록된 상품이 없습니다.</li>}
+          </ul>
+        </div>
+        <ProductForm product={product} onSaved={(id) => { setSelId(id); load(id); }} />
+      </aside>
+    </div>
+  );
+}

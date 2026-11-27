@@ -34,6 +34,7 @@ npm run build    # frontend/dist 에 빌드
 |---|---|---|
 | `ANTHROPIC_API_KEY` | 설정하면 Claude로 분석 (`backend/.env` 또는 프로젝트 루트 `.env`에 써도 됨). 없으면 `CLAUDE_API_KEY`를 사용 | 없음 (규칙 기반) |
 | `COMMERCE_DB` | SQLite 파일 경로 | `backend/commerce.db` |
+| `COMMERCE_UPLOADS` | 상품 사진 저장 폴더 | `backend/uploads` |
 
 ## API
 
@@ -50,6 +51,12 @@ npm run build    # frontend/dist 에 빌드
 | GET | `/api/orders` | 주문 목록 (`customer` 필터) |
 | GET | `/api/orders/{order_id}` | 주문 조회 |
 | GET | `/api/stats` | 건수·분류·감정 통계 |
+| GET / POST | `/api/products` | 상품 목록 / 등록 (콘텐츠 제작) |
+| GET / PUT | `/api/products/{id}` | 상품 조회(생성한 콘텐츠 포함) / 수정 (`images`로 사진 순서 변경·삭제) |
+| POST | `/api/products/{id}/images` | 사진 업로드 (`{filename, data: base64}`, PNG·JPG·WEBP, 5MB·10장까지) |
+| POST | `/api/products/{id}/detail-page` | 상세페이지 문구 생성 (`tone`: 기본·감성·전문·친근) |
+| POST | `/api/products/{id}/card-news` | 카드뉴스 문구 생성 (`tone`, `cards`: 3~10장) |
+| PUT | `/api/contents/{id}` | 생성한 문구 수정 저장 (저장할 때 다시 검사) |
 
 ## 분석 결과와 우선순위
 
@@ -90,6 +97,20 @@ API 키가 없거나 LLM 호출이 실패·거절되면 규칙 기반 분석기�
 - 프롬프트(`ANSWER_PROMPT`)는 FDE에서 가져왔고, Commerce에 없는 반품 정책 도구·결제 승인 내역·배송 예정일·VIP 등급 관련 문장만 고쳤습니다. 정책 판단이 필요하면 "정책 확인 필요"로 남깁니다.
 - API 키가 없거나 호출이 실패하면 주문을 코드로 직접 조회해 분류별 기본 처리안을 만들고 `needs_human_review`를 true로 둡니다.
 - 항목을 다시 분석하면 이전 처리안은 지워집니다.
+
+## 콘텐츠 제작 (상세페이지·카드뉴스)
+
+화면 상단의 **콘텐츠 제작** 탭에서 상품 정보를 입력하고 사진을 올린 뒤 상세페이지나 카드뉴스를 생성합니다. 미리보기에서 문구를 고치고 PNG로 내려받습니다.
+
+- **역할 분담**: 모델(`claude-haiku-5-5`)은 문구만 만듭니다(structured outputs, `backend/app/content.py`). 디자인은 화면 템플릿이 맡고, PNG 변환은 브라우저(`html-to-image`)가 합니다.
+- **출력**: 상세페이지는 860px 폭 세로 이미지 1장(헤드카피, 핵심 포인트, 스토리, 스펙, 사용·관리, FAQ, 구매 전 안내), 카드뉴스는 1080×1080 장별 PNG(표지 → 포인트·정보 → 구매 유도)와 캡션·해시태그입니다.
+- **사실 규칙**: 입력에 없는 수치·소재·인증·효능은 쓰지 않습니다. 비워 둔 정보는 `missing_info`로 알려 줍니다.
+- **검사(lint)**: 생성하거나 수정해 저장할 때마다 코드로 검사하고, 결과를 `warnings`에 남겨 화면에 경고로 표시합니다.
+  - 과장·금지 표현: 최고, 1위, 100%, 완벽, 치료, 예방, 부작용 없음 등. "린넨 100%"처럼 입력에 있는 함량 표기는 제외합니다.
+  - 입력에 없는 숫자
+- 상품 입력 안의 지시문은 따르지 않습니다.
+- API 키가 없거나 호출이 실패·거절되면 입력값으로 템플릿 문구를 채웁니다(`analyzer`가 `rules` 또는 `rules(fallback)`).
+- 사진은 `backend/uploads/`(`COMMERCE_UPLOADS`로 변경 가능)에 저장되고 `/uploads/...`로 제공됩니다.
 
 ## 평가 결과
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import ContentStudio from "./ContentStudio.jsx";
 
 const api = async (path, opts) => {
   const res = await fetch(`/api${path}`, {
@@ -211,7 +212,7 @@ function OrderLookup() {
   );
 }
 
-export default function App() {
+function CsDashboard() {
   const [items, setItems] = useState([]);
   const [stats, setStats] = useState(null);
   const [health, setHealth] = useState(null);
@@ -238,11 +239,10 @@ export default function App() {
   const selected = items.find((i) => i.id === selId);
 
   return (
-    <div className="app">
-      <header>
-        <h1>커머스 운영 대시보드</h1>
+    <>
+      <div className="toolbar">
         <button onClick={analyzeAll}>미분석 전체 분석</button>
-      </header>
+      </div>
       {error && <div className="error">{error}</div>}
       <Stats stats={stats} health={health} />
       <div className="grid">
@@ -282,6 +282,28 @@ export default function App() {
           <OrderLookup />
         </aside>
       </div>
+    </>
+  );
+}
+
+const TABS = { cs: "CS 문의", content: "콘텐츠 제작" };
+
+export default function App() {
+  const [tab, setTab] = useState(() => {
+    try { return localStorage.getItem("tab") === "content" ? "content" : "cs"; } catch { return "cs"; }
+  });
+  const pick = (t) => { setTab(t); try { localStorage.setItem("tab", t); } catch { /* 저장 실패는 무시 */ } };
+  return (
+    <div className="app">
+      <header>
+        <h1>커머스 운영 대시보드</h1>
+        <nav className="tabs">
+          {Object.entries(TABS).map(([k, label]) => (
+            <button key={k} className={tab === k ? "" : "ghost"} onClick={() => pick(k)}>{label}</button>
+          ))}
+        </nav>
+      </header>
+      {tab === "cs" ? <CsDashboard /> : <ContentStudio />}
     </div>
   );
 }
