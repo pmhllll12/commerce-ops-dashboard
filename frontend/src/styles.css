@@ -79,7 +79,7 @@ button.x { padding:0 6px; line-height:18px; } .thumb .x { position:absolute; top
 
 /* 1. 첫 화면 */
 .d-hero { padding:0 !important; }
-.d-hero-img { display:block; width:860px; height:860px; object-fit:cover; }
+.d-hero-img { display:block; width:860px; height:auto; } /* 사진 비율 그대로, 자르지 않음 */
 .d-hero-blank { height:520px; display:flex; align-items:center; justify-content:center;
   background:radial-gradient(circle at 80% 20%, var(--ac-pop) 0 140px, transparent 141px), linear-gradient(150deg, var(--ac) 0%, var(--ac-deep) 100%); }
 .d-hero-blank span { font-size:46px; font-weight:900; color:#fff; padding:0 60px; word-break:keep-all; }
@@ -105,7 +105,7 @@ button.x { padding:0 6px; line-height:18px; } .thumb .x { position:absolute; top
 .d-point-no { display:inline-block; font-size:18px; font-weight:900; letter-spacing:.16em; color:var(--ac); border-bottom:3px solid var(--ac); padding-bottom:6px; }
 .d-point h3 { font-size:42px; line-height:1.32; font-weight:900; margin-top:24px; }
 .d-point-body { font-size:21px; color:#5b616a; margin-top:20px !important; }
-.d-point img { display:block; width:100%; margin-top:44px; border-radius:28px; max-height:760px; object-fit:cover; box-shadow:0 18px 40px rgba(0,0,0,.12); }
+.d-point img { display:block; width:100%; margin-top:44px; border-radius:28px; height:auto; box-shadow:0 18px 40px rgba(0,0,0,.12); }
 
 /* 4. 스토리 */
 .d-story { background:var(--ac-deep); color:#fff; position:relative; }
@@ -160,7 +160,8 @@ button.x { padding:0 6px; line-height:18px; } .thumb .x { position:absolute; top
 .c-brand { position:absolute; top:64px; right:72px; margin:0; font-size:26px; font-weight:700; color:#8a8f96; }
 
 /* 표지 */
-.c-cover .c-bg { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.c-cover .c-bg-blur { position:absolute; inset:-40px; width:calc(100% + 80px); height:calc(100% + 80px); object-fit:cover; filter:blur(28px) brightness(.85); }
+.c-cover .c-bg { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; } /* 사진 전체가 보이게, 빈 곳은 흐린 사진 */
 .c-cover .c-shade { position:absolute; inset:0; background:linear-gradient(180deg, rgba(0,0,0,.05) 35%, rgba(0,0,0,.78) 100%); }
 .c-cover.no-img { background:radial-gradient(circle at 85% 15%, var(--ac-pop) 0 180px, transparent 181px), linear-gradient(150deg, var(--ac) 0%, var(--ac-deep) 100%); }
 .c-cover.no-img .c-shade { display:none; }
@@ -173,7 +174,7 @@ button.x { padding:0 6px; line-height:18px; } .thumb .x { position:absolute; top
 
 /* 포인트·정보: 사진이 있으면 위 사진 + 아래 글, 없으면 큰 번호 + 글 */
 .c-point.has-img .c-photo, .c-info.has-img .c-photo { position:absolute; top:0; left:0; right:0; height:560px; }
-.c-photo img { width:100%; height:100%; object-fit:cover; }
+.c-photo { background:var(--ac-soft); } .c-photo img { width:100%; height:100%; object-fit:contain; }
 .has-img .c-text { position:absolute; top:520px; left:56px; right:56px; bottom:120px; background:#fff; border-radius:40px;
   padding:56px 64px; box-shadow:0 18px 50px rgba(0,0,0,.12); }
 .has-img .c-brand { color:#fff; text-shadow:0 2px 10px rgba(0,0,0,.4); }
@@ -212,9 +213,9 @@ button.x { padding:0 6px; line-height:18px; } .thumb .x { position:absolute; top
 .m-ph { display:block; background:#e4e4e4; }
 
 /* 첫 화면 */
-.m-hero { position:relative; height:520px; overflow:hidden; background:#dcdcdc; }
-.m-hero img { width:100%; height:100%; object-fit:cover; display:block; }
-.m-hero.has-img::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg, rgba(0,0,0,0) 40%, rgba(0,0,0,.55) 100%); }
+.m-hero { position:relative; overflow:hidden; background:#111; }
+.m-hero img { width:100%; height:auto; display:block; } /* 사진은 자르지 않고, 카피는 사진 아래 */
+.m-hero.has-img .m-hero-text { position:static; padding:30px 24px 36px; }
 .m-hero.no-img { height:440px; background:linear-gradient(160deg, #ececec 0%, var(--ac-soft) 100%); }
 .m-hero-text { position:absolute; left:24px; right:24px; bottom:44px; z-index:1; color:#fff; }
 .m-hero.no-img .m-hero-text { color:#111; }
@@ -232,7 +233,7 @@ button.x { padding:0 6px; line-height:18px; } .thumb .x { position:absolute; top
 
 /* 에디토리얼 */
 .m-edit { padding:32px 0 8px !important; }
-.m-edit img { display:block; width:100%; height:330px; object-fit:cover; }
+.m-edit img { display:block; width:100%; height:auto; }
 .m-edit-text { position:relative; margin:-44px 0 0; padding:28px 24px 16px; background:#fff; width:320px; }
 .m-edit:not(:has(img)) .m-edit-text { margin:0; }
 .m-line { display:block; width:32px; height:2px; background:#111; position:absolute; left:24px; top:0; }
@@ -247,7 +248,7 @@ button.x { padding:0 6px; line-height:18px; } .thumb .x { position:absolute; top
 /* 포인트 */
 .m-points { padding:48px 24px 12px !important; }
 .m-point { margin-bottom:36px; }
-.m-point img { display:block; width:100%; height:300px; object-fit:cover; }
+.m-point img { display:block; width:100%; height:auto; }
 .m-point > div { padding-top:14px; }
 .m-no { display:block; font-size:11px; font-weight:700; letter-spacing:.16em; color:var(--ac); }
 .m-point h3 { font-size:17px; line-height:1.42; font-weight:800; margin-top:5px; letter-spacing:-.03em; }

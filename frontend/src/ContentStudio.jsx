@@ -407,6 +407,7 @@ function CardTemplate({ card, index, total, product, theme, nodeRef }) {
   if (role === "cover") {
     return (
       <div ref={nodeRef} className={`tpl-card c-cover ${img ? "has-img" : "no-img"}`} style={THEMES[theme]}>
+        {img && <img className="c-bg-blur" src={img} alt="" />}
         {img && <img className="c-bg" src={img} alt="" />}
         <div className="c-shade" />
         {label && <span className="c-pill">{label}</span>}
@@ -593,7 +594,7 @@ export default function ContentStudio() {
                   {[3, 4, 5, 6, 7, 8, 9, 10].map((n) => <option key={n} value={n}>카드 {n}장</option>)}
                 </select>
                 <button onClick={() => generate("detail")} disabled={!!busy}>{busy === "detail" ? "생성 중…" : "상세페이지 생성"}</button>
-                <button onClick={() => generate("cardnews")} disabled={!!busy}>{busy === "cardnews" ? "생성 중…" : "카드뉴스 생성"}</button>
+                <button onClick={() => generate("cardnews")} disabled={!!busy}>{busy === "cardnews" ? "생성 중…" : `카드뉴스 생성 (${opt.cards}장)`}</button>
               </div>
             </div>
             {product.contents.length > 0 && (
