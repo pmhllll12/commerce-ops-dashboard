@@ -209,6 +209,42 @@ def _card(role: str, label: str, title: str, body: str = "", bullets: Optional[l
     return {"role": role, "label": label, "title": title, "body": body, "bullets": bullets or []}
 
 
+def _extra_cards(p: dict) -> list[dict]:
+    """장수가 모자랄 때 덧붙이는 카드. 입력값 재정리 + 상품 사실이 없는 안내 문구만 쓴다 (지어낸 사실 없음)."""
+    extra = []
+    summary = [f"{FIELD_LABELS.get(k, k)} {v}" for k, v in
+               (("category", p.get("category")), ("materials", " ".join(_lines(p.get("materials"))[:1])),
+                ("sizes", " ".join(_lines(p.get("sizes"))[:1]))) if v]
+    if p.get("price") is not None:
+        summary.append(f"판매가 {p['price']:,}원")
+    if summary:
+        extra.append(_card("info", "CHECK", "한눈에 보기", "", summary[:4]))
+    feats = _lines(p.get("features"))
+    if len(feats) > 1:
+        extra.append(_card("info", "SUMMARY", "핵심만 정리했어요", "", [f[:24] for f in feats[:4]]))
+    if p.get("price") is not None:
+        extra.append(_card("info", "PRICE", "판매가", f"{p['price']:,}원"))
+    extra += [
+        _card("info", "SAVE", "나중에 다시 보려면 저장해 두세요", "필요할 때 바로 꺼내 볼 수 있어요"),
+        _card("info", "SHARE", "필요한 분께 공유해 주세요", p["name"]),
+        _card("info", "Q&A", "궁금한 점이 있으신가요?", "댓글이나 문의로 남겨 주세요"),
+        _card("info", "FOLLOW", "새 소식을 가장 먼저 받아 보세요", "팔로우하고 다음 소식도 확인하세요"),
+    ]
+    return extra
+
+
+def _pad_middle(middle: list[dict], p: dict, n: int) -> list[dict]:
+    """가운데 카드를 n장에 맞춘다: 많으면 자르고, 모자라면 _extra_cards로 채운다."""
+    n = max(0, n)
+    titles = {c["title"] for c in middle}
+    for c in _extra_cards(p):
+        if len(middle) >= n:
+            break
+        if c["title"] not in titles:
+            middle = [*middle, c]
+    return middle[:n]
+
+
 def _rules_cardnews(p: dict, n_cards: int) -> dict:
     """입력 칸을 카드로 옮긴다: 표지 → 특징별 포인트 → 소재·사이즈·관리·추천·주의 정보 → 구매 유도."""
     feats = _lines(p.get("features"))
@@ -222,17 +258,21 @@ def _rules_cardnews(p: dict, n_cards: int) -> dict:
     if p.get("target"):
         middle.append(_card("info", "추천 대상", "이런 분께 추천해요", p["target"]))
     cta = _card("cta", "SHOP", "지금 만나보세요", p["name"])
-    cards = [cover, *middle[: max(0, n_cards - 2)], cta]
+    cards = [cover, *_pad_middle(middle, p, n_cards - 2), cta]
     tags = [t for t in (p.get("category"), re.sub(r"\s+", "", p["name"])) if t]
     return {"cards": cards, "caption": " ".join(feats[:3]) or p["name"], "hashtags": tags,
             "missing_info": [] if feats else ["특징"]}
 
 
-def _fit_cards(data: dict, n_cards: int) -> dict:
+def _fit_cards(data: dict, n_cards: int, product: dict | None = None) -> dict:
     """요청 장수와 표지·마무리 순서를 코드로 맞춘다 (스키마로는 길이를 강제하지 않음)."""
     cards = data["cards"]
     if len(cards) > n_cards:
         cards = cards[: n_cards - 1] + [next((c for c in reversed(cards) if c["role"] == "cta"), cards[-1])]
+    elif len(cards) < n_cards and product is not None and len(cards) >= 2:
+        last = cards[-1] if cards[-1]["role"] == "cta" else None
+        body = cards[1:-1] if last else cards[1:]
+        cards = [cards[0], *_pad_middle(body, product, n_cards - 1 - (1 if last else 0)), *([last] if last else [])]
     if cards and cards[0]["role"] != "cover":
         cards[0] = {**cards[0], "role": "cover"}
     for c in cards:  # 제목을 그대로 되풀이한 본문은 지운다
@@ -257,7 +297,7 @@ def generate(kind: str, product: dict, tone: str = "기본", n_cards: int = 6) -
     try:
         data, usage = llm._json_call(prompt, schema, user)
         if kind == "cardnews":
-            data = _fit_cards(data, n_cards)
+            data = _fit_cards(data, n_cards, product)
         return data, llm.MODEL, usage
     except Exception as exc:  # 네트워크/검증/거절 시에도 기능은 계속 동작
         print(f"[content] fallback to rules: {type(exc).__name__}: {exc}")
