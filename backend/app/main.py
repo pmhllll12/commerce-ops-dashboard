@@ -64,6 +64,7 @@ def _analyze_item(conn, item_id: int) -> dict:
                      "churn_signal": result.extraction.get("churn_signal"),
                      "missing_info": result.extraction.get("missing_info"),
                      "classification": result.classification, "extraction": result.extraction,
+                     "scoring_facts": result.scoring_facts,
                      "steps": result.steps}, ensure_ascii=False),
          result.summary, analyzer,
          json.dumps(result.scoring, ensure_ascii=False), detail["level"],
