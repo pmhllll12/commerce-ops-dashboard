@@ -285,7 +285,15 @@ def _fit_cards(data: dict, n_cards: int, product: dict | None = None) -> dict:
 
 
 def generate(kind: str, product: dict, tone: str = "기본", n_cards: int = 6) -> tuple[dict, str, dict]:
-    """(문구, 분석기 이름, usage). kind: detail | cardnews. 실패·거절·키 없음이면 규칙 기반."""
+    """(문구, 분석기 이름, usage). kind: detail | cardnews. 실패·거절·키 없음이면 규칙 기반.
+    상세페이지는 요청 장수를 data["pages"]에 담는다 (화면이 섹션을 그 장수로 맞춤)."""
+    data, analyzer, usage = _generate(kind, product, tone, n_cards)
+    if kind == "detail":
+        data["pages"] = n_cards
+    return data, analyzer, usage
+
+
+def _generate(kind: str, product: dict, tone: str, n_cards: int) -> tuple[dict, str, dict]:
     tone = tone if tone in TONES else "기본"
     rules = (lambda: _rules_detail(product)) if kind == "detail" else (lambda: _rules_cardnews(product, n_cards))
     if not llm.api_key():
@@ -319,7 +327,10 @@ def validate_data(kind: str, data: dict) -> dict:
         want = list if spec["type"] == "array" else str
         if not isinstance(data[k], want):
             raise ValueError(f"{k} 형식이 올바르지 않습니다.")
-    return {k: data[k] for k in schema["properties"]}
+    out = {k: data[k] for k in schema["properties"]}
+    if kind == "detail" and isinstance(data.get("pages"), int) and 3 <= data["pages"] <= 10:
+        out["pages"] = data["pages"]  # 생성 때 고른 장수 유지
+    return out
 
 
 def dumps(x) -> str:

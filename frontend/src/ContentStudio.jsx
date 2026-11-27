@@ -171,101 +171,124 @@ function SectionTitle({ en, ko }) {
   return <div className="d-title"><span>{en}</span><h2>{ko}</h2></div>;
 }
 
+// 상세페이지는 섹션을 "장" 단위로 나눈다. 생성 때 고른 장수(data.pages)에 맞춰
+// 모자라면 사진·키워드·가격·안내 장을 덧붙이고, 많으면 내용을 버리지 않고 이웃 장끼리 합친다.
+function fitPages(base, extras, n) {
+  let ps = base.filter(Boolean).map((x) => (Array.isArray(x) ? x.filter(Boolean) : [x]));
+  if (!n || ps.length === 0) return ps;
+  const last = ps.length - 1;
+  const add = extras.slice(0, Math.max(0, n - ps.length)).map((e) => [e]);
+  ps = [...ps.slice(0, last), ...add, ps[last]];
+  if (ps.length > n) {
+    const per = ps.length / n;
+    ps = Array.from({ length: n }, (_, i) => ps.slice(Math.round(i * per), Math.round((i + 1) * per)).flat());
+  }
+  return ps;
+}
+
+// 덧붙이는 장: 입력값(사진·키워드·가격)을 다시 보여 주거나 상품 사실이 없는 안내 문구만 쓴다
+function extraItems(data, product) {
+  const items = product.images.map((src) => ({ kind: "gallery", src }));
+  if ((data.keywords || []).length) items.push({ kind: "summary", en: "KEYWORD", title: "한눈에 보기", items: data.keywords });
+  if (product.price != null) items.push({ kind: "price" });
+  items.push(
+    { kind: "msg", en: "SAVE", title: "찜해 두고 다시 보세요", body: "필요할 때 바로 꺼내 볼 수 있어요" },
+    { kind: "msg", en: "Q&A", title: "궁금한 점이 있으신가요?", body: "상품 문의로 남겨 주시면 답변드릴게요" },
+    { kind: "msg", en: "SHARE", title: "필요한 분께 공유해 주세요", body: product.name },
+    { kind: "msg", en: "REVIEW", title: "사용해 보시고 후기를 남겨 주세요", body: "다른 고객에게 큰 도움이 됩니다" },
+  );
+  return items;
+}
+
+function PageStack({ nodeRef, className, style, pages }) {
+  return (
+    <div ref={nodeRef} className={className} style={style}>
+      {pages.map((p, i) => <div key={i} className="pg" data-pg={`${i + 1} / ${pages.length}`}>{p}</div>)}
+    </div>
+  );
+}
+
 function DetailTemplate({ data, product, theme, nodeRef }) {
   const imgs = product.images;
   const keywords = data.keywords || [];
   const recommend = data.recommend || [];
   const price = product.price != null ? `${product.price.toLocaleString()}원` : "";
   const pointImgs = imgs.slice(1); // 대표 사진은 첫 화면, 나머지는 포인트에 차례로
-  return (
-    <div ref={nodeRef} className="tpl-detail" style={THEMES[theme]}>
-      {/* 1. 첫 화면 */}
-      <section className="d-hero">
-        {imgs[0] ? <img className="d-hero-img" src={imgs[0]} alt="" /> : <div className="d-hero-blank"><span>{product.name}</span></div>}
-        <div className="d-hero-text">
-          {product.category && <span className="d-pill">{product.category}</span>}
-          <h1>{data.headline}</h1>
-          {data.subheadline && <p className="d-sub">{data.subheadline}</p>}
-          {keywords.length > 0 && <div className="d-chips">{keywords.map((k, i) => <span key={i}># {k}</span>)}</div>}
-          {price && <p className="d-price"><small>판매가</small>{price}</p>}
+  const base = [
+    <section key="hero" className="d-hero">
+      {imgs[0] ? <img className="d-hero-img" src={imgs[0]} alt="" /> : <div className="d-hero-blank"><span>{product.name}</span></div>}
+      <div className="d-hero-text">
+        {product.category && <span className="d-pill">{product.category}</span>}
+        <h1>{data.headline}</h1>
+        {data.subheadline && <p className="d-sub">{data.subheadline}</p>}
+        {keywords.length > 0 && <div className="d-chips">{keywords.map((k, i) => <span key={i}># {k}</span>)}</div>}
+        {price && <p className="d-price"><small>판매가</small>{price}</p>}
+      </div>
+    </section>,
+    data.points.length > 1 && (
+      <section key="glance" className="d-glance">
+        <SectionTitle en="CHECK POINT" ko="한눈에 보기" />
+        <div className="d-glance-grid">
+          {data.points.map((p, i) => <div key={i}><b>{String(i + 1).padStart(2, "0")}</b><span>{p.title}</span></div>)}
         </div>
       </section>
-
-      {/* 2. 한눈에 보기 */}
-      {data.points.length > 1 && (
-        <section className="d-glance">
-          <SectionTitle en="CHECK POINT" ko="한눈에 보기" />
-          <div className="d-glance-grid">
-            {data.points.map((p, i) => (
-              <div key={i}><b>{String(i + 1).padStart(2, "0")}</b><span>{p.title}</span></div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* 3. 포인트 상세 */}
-      {data.points.map((p, i) => (
-        <section key={i} className={`d-point ${i % 2 ? "alt" : ""}`}>
-          <p className="d-point-no">POINT {String(i + 1).padStart(2, "0")}</p>
-          <h3>{p.title}</h3>
-          {p.body && <p className="d-point-body">{p.body}</p>}
-          {pointImgs.length > 0 && <img src={pointImgs[i % pointImgs.length]} alt="" />}
-        </section>
-      ))}
-
-      {/* 4. 스토리 */}
-      {data.story && (
-        <section className="d-story"><span className="d-quote">“</span><p>{data.story}</p></section>
-      )}
-
-      {/* 5. 추천 대상 */}
-      {recommend.length > 0 && (
-        <section className="d-reco">
-          <SectionTitle en="RECOMMEND" ko="이런 분께 추천해요" />
-          <ul>{recommend.map((r, i) => <li key={i}>{r}</li>)}</ul>
-        </section>
-      )}
-
-      {/* 6. 상품 정보 */}
-      {data.specs.length > 0 && (
-        <section className="d-specs">
-          <SectionTitle en="INFORMATION" ko="상품 정보" />
-          <table><tbody>{data.specs.map((s, i) => <tr key={i}><th>{s.label}</th><td>{s.value}</td></tr>)}</tbody></table>
-        </section>
-      )}
-
-      {/* 7. 사용·관리 */}
-      {data.usage_care.length > 0 && (
-        <section className="d-care">
-          <SectionTitle en="HOW TO CARE" ko="사용·관리 방법" />
-          <ol>{data.usage_care.map((s, i) => <li key={i}><b>{i + 1}</b><span>{s}</span></li>)}</ol>
-        </section>
-      )}
-
-      {/* 8. FAQ */}
-      {data.faq.length > 0 && (
-        <section className="d-faq">
-          <SectionTitle en="FAQ" ko="자주 묻는 질문" />
-          {data.faq.map((f, i) => (
-            <div key={i} className="d-qa"><p className="q"><b>Q</b>{f.q}</p><p className="a"><b>A</b>{f.a}</p></div>
-          ))}
-        </section>
-      )}
-
-      {/* 9. 구매 전 안내 */}
-      {data.notice.length > 0 && (
-        <section className="d-notice">
+    ),
+    ...data.points.map((p, i) => (
+      <section key={`pt${i}`} className={`d-point ${i % 2 ? "alt" : ""}`}>
+        <p className="d-point-no">POINT {String(i + 1).padStart(2, "0")}</p>
+        <h3>{p.title}</h3>
+        {p.body && <p className="d-point-body">{p.body}</p>}
+        {pointImgs.length > 0 && <img src={pointImgs[i % pointImgs.length]} alt="" />}
+      </section>
+    )),
+    data.story && <section key="story" className="d-story"><span className="d-quote">“</span><p>{data.story}</p></section>,
+    recommend.length > 0 && (
+      <section key="reco" className="d-reco">
+        <SectionTitle en="RECOMMEND" ko="이런 분께 추천해요" />
+        <ul>{recommend.map((r, i) => <li key={i}>{r}</li>)}</ul>
+      </section>
+    ),
+    data.specs.length > 0 && (
+      <section key="specs" className="d-specs">
+        <SectionTitle en="INFORMATION" ko="상품 정보" />
+        <table><tbody>{data.specs.map((s, i) => <tr key={i}><th>{s.label}</th><td>{s.value}</td></tr>)}</tbody></table>
+      </section>
+    ),
+    data.usage_care.length > 0 && (
+      <section key="care" className="d-care">
+        <SectionTitle en="HOW TO CARE" ko="사용·관리 방법" />
+        <ol>{data.usage_care.map((s, i) => <li key={i}><b>{i + 1}</b><span>{s}</span></li>)}</ol>
+      </section>
+    ),
+    data.faq.length > 0 && (
+      <section key="faq" className="d-faq">
+        <SectionTitle en="FAQ" ko="자주 묻는 질문" />
+        {data.faq.map((f, i) => <div key={i} className="d-qa"><p className="q"><b>Q</b>{f.q}</p><p className="a"><b>A</b>{f.a}</p></div>)}
+      </section>
+    ),
+    [
+      data.notice.length > 0 && (
+        <section key="notice" className="d-notice">
           <h4>구매 전 꼭 확인해 주세요</h4>
           <ul>{data.notice.map((s, i) => <li key={i}>{s}</li>)}</ul>
         </section>
-      )}
-
-      <footer className="d-foot"><span>{product.name}</span>{price && <b>{price}</b>}</footer>
-    </div>
-  );
+      ),
+      <footer key="foot" className="d-foot"><span>{product.name}</span>{price && <b>{price}</b>}</footer>,
+    ],
+  ];
+  const extras = extraItems(data, product).map((e, i) => {
+    const k = `x${i}`;
+    if (e.kind === "gallery") return <section key={k} className="d-x-gallery"><img src={e.src} alt="" /></section>;
+    if (e.kind === "summary") return (
+      <section key={k} className="d-x-msg"><SectionTitle en={e.en} ko={e.title} /><div className="d-chips">{e.items.map((t, j) => <span key={j}># {t}</span>)}</div></section>
+    );
+    if (e.kind === "price") return <section key={k} className="d-x-msg dark"><SectionTitle en="PRICE" ko={product.name} /><p className="d-x-price">{price}</p></section>;
+    return <section key={k} className="d-x-msg"><span className="d-pill">{e.en}</span><h2 className="d-x-title">{e.title}</h2><p className="d-sub">{e.body}</p></section>;
+  });
+  return <PageStack nodeRef={nodeRef} className="tpl-detail" style={THEMES[theme]} pages={fitPages(base, extras, data.pages)} />;
 }
 
-// 매거진형 상세페이지: 쇼핑몰 앱 메인처럼 큰 사진 + 사진 위 카피, 탭, 얇은 선·여백 위주의 에디토리얼 구성
+// 매거진형 상세페이지: 쇼핑몰 앱 메인처럼 큰 사진 + 카피, 탭, 얇은 선·여백 위주의 에디토리얼 구성
 function MagTitle({ en, ko }) {
   return <div className="m-title"><h2>{en}</h2>{ko && <p>{ko}</p>}</div>;
 }
@@ -278,11 +301,9 @@ function MagazineTemplate({ data, product, theme, nodeRef }) {
   const pointImgs = imgs.length > 1 ? imgs.slice(1) : [];
   const storyImg = pointImgs.length ? pointImgs[pointImgs.length - 1] : imgs[0];
   const no = (i) => String(i + 1).padStart(2, "0");
-  const Thumb = ({ src }) => (src ? <img src={src} alt="" /> : <span className="m-ph" />);
-  return (
-    <div ref={nodeRef} className="tpl-mag" style={THEMES[theme]}>
-      {/* 1. 첫 화면: 사진 위에 카피 */}
-      <section className={`m-hero ${imgs[0] ? "has-img" : "no-img"}`}>
+  const base = [
+    [
+      <section key="hero" className={`m-hero ${imgs[0] ? "has-img" : "no-img"}`}>
         {imgs[0] && <img src={imgs[0]} alt="" />}
         <div className="m-hero-text">
           {product.category && <span className="m-cat">{product.category}</span>}
@@ -290,92 +311,81 @@ function MagazineTemplate({ data, product, theme, nodeRef }) {
           {data.subheadline && <p>{data.subheadline}</p>}
           <i className="m-bar"><b /></i>
         </div>
+      </section>,
+      keywords.length > 0 && <nav key="tabs" className="m-tabs">{keywords.map((k, i) => <span key={i} className={i === 0 ? "on" : ""}>{k}</span>)}</nav>,
+    ],
+    (data.story || data.points[0]) && (
+      <section key="edit" className="m-edit">
+        {storyImg && <img src={storyImg} alt="" />}
+        <div className="m-edit-text">
+          <i className="m-line" />
+          <h2>{data.story ? data.subheadline || product.name : data.points[0].title}</h2>
+          <p>{data.story || data.points[0].body}</p>
+        </div>
       </section>
-
-      {/* 2. 키워드 탭 */}
-      {keywords.length > 0 && (
-        <nav className="m-tabs">{keywords.map((k, i) => <span key={i} className={i === 0 ? "on" : ""}>{k}</span>)}</nav>
-      )}
-
-      {/* 3. 에디토리얼: 사진 + 선 + 제목 + 본문 */}
-      {(data.story || data.points[0]) && (
-        <section className="m-edit">
-          {storyImg && <img src={storyImg} alt="" />}
-          <div className="m-edit-text">
-            <i className="m-line" />
-            <h2>{data.story ? data.subheadline || product.name : data.points[0].title}</h2>
-            <p>{data.story || data.points[0].body}</p>
+    ),
+    // 포인트는 한 장에 하나씩 (첫 장에만 섹션 제목)
+    ...data.points.map((p, i) => (
+      <section key={`pt${i}`} className={`m-points ${i ? "cont" : ""}`}>
+        {i === 0 && <MagTitle en="POINT" ko="이 상품을 고른 이유" />}
+        <article className={`m-point ${pointImgs.length ? "" : "text-only"}`}>
+          {pointImgs.length > 0 && <img src={pointImgs[i % pointImgs.length]} alt="" />}
+          <div>
+            <span className="m-no">{no(i)}</span>
+            <h3>{p.title}</h3>
+            {p.body && <p>{p.body}</p>}
           </div>
-        </section>
-      )}
-
-      {/* 4. 포인트: 섹션 제목 + 사진 카드(글은 사진 아래) */}
-      {data.points.length > 0 && (
-        <section className="m-points">
-          <MagTitle en="POINT" ko="이 상품을 고른 이유" />
-          {data.points.map((p, i) => (
-            <article key={i} className={`m-point ${pointImgs.length ? "" : "text-only"}`}>
-              {pointImgs.length > 0 && <img src={pointImgs[i % pointImgs.length]} alt="" />}
-              <div>
-                <span className="m-no">{no(i)}</span>
-                <h3>{p.title}</h3>
-                {p.body && <p>{p.body}</p>}
-              </div>
-            </article>
-          ))}
-        </section>
-      )}
-
-      {/* 5. 추천 대상: 목록 행 */}
-      {recommend.length > 0 && (
-        <section className="m-list-sec">
-          <MagTitle en="FOR YOU" ko="이런 분께 추천해요" />
-          <ul className="m-rows">{recommend.map((r, i) => <li key={i}><b>{no(i)}</b><span>{r}</span><em>♡</em></li>)}</ul>
-        </section>
-      )}
-
-      {/* 6. 상품 정보 */}
-      {data.specs.length > 0 && (
-        <section className="m-list-sec gray">
-          <MagTitle en="INFORMATION" ko="상품 정보" />
-          <dl className="m-specs">{data.specs.map((s, i) => <div key={i}><dt>{s.label}</dt><dd>{s.value}</dd></div>)}</dl>
-        </section>
-      )}
-
-      {/* 7. 사용·관리 */}
-      {data.usage_care.length > 0 && (
-        <section className="m-list-sec">
-          <MagTitle en="HOW TO CARE" ko="사용·관리 방법" />
-          <ul className="m-rows">{data.usage_care.map((s, i) => <li key={i}><b>{no(i)}</b><span>{s}</span></li>)}</ul>
-        </section>
-      )}
-
-      {/* 8. FAQ */}
-      {data.faq.length > 0 && (
-        <section className="m-list-sec">
-          <MagTitle en="Q&A" ko="자주 묻는 질문" />
-          <div className="m-faq">{data.faq.map((f, i) => (
-            <div key={i}><p className="q">Q. {f.q}</p><p className="a">{f.a}</p></div>
-          ))}</div>
-        </section>
-      )}
-
-      {/* 9. 구매 전 안내 */}
-      {data.notice.length > 0 && (
-        <section className="m-notice">
+        </article>
+      </section>
+    )),
+    recommend.length > 0 && (
+      <section key="reco" className="m-list-sec">
+        <MagTitle en="FOR YOU" ko="이런 분께 추천해요" />
+        <ul className="m-rows">{recommend.map((r, i) => <li key={i}><b>{no(i)}</b><span>{r}</span><em>♡</em></li>)}</ul>
+      </section>
+    ),
+    data.specs.length > 0 && (
+      <section key="specs" className="m-list-sec gray">
+        <MagTitle en="INFORMATION" ko="상품 정보" />
+        <dl className="m-specs">{data.specs.map((s, i) => <div key={i}><dt>{s.label}</dt><dd>{s.value}</dd></div>)}</dl>
+      </section>
+    ),
+    data.usage_care.length > 0 && (
+      <section key="care" className="m-list-sec">
+        <MagTitle en="HOW TO CARE" ko="사용·관리 방법" />
+        <ul className="m-rows">{data.usage_care.map((s, i) => <li key={i}><b>{no(i)}</b><span>{s}</span></li>)}</ul>
+      </section>
+    ),
+    data.faq.length > 0 && (
+      <section key="faq" className="m-list-sec">
+        <MagTitle en="Q&A" ko="자주 묻는 질문" />
+        <div className="m-faq">{data.faq.map((f, i) => <div key={i}><p className="q">Q. {f.q}</p><p className="a">{f.a}</p></div>)}</div>
+      </section>
+    ),
+    [
+      data.notice.length > 0 && (
+        <section key="notice" className="m-notice">
           <h4>구매 전 확인해 주세요</h4>
           <ul>{data.notice.map((s, i) => <li key={i}>{s}</li>)}</ul>
         </section>
-      )}
-
-      {/* 하단: 상품 목록 행 형태 */}
-      <footer className="m-foot">
-        <Thumb src={imgs[0]} />
+      ),
+      <footer key="foot" className="m-foot">
+        {imgs[0] ? <img src={imgs[0]} alt="" /> : <span className="m-ph" />}
         <div><small>{product.category || "PRODUCT"}</small><b>{product.name}</b>{price && <strong>{price}</strong>}</div>
         <em>♡</em>
-      </footer>
-    </div>
-  );
+      </footer>,
+    ],
+  ];
+  const extras = extraItems(data, product).map((e, i) => {
+    const k = `x${i}`;
+    if (e.kind === "gallery") return <section key={k} className="m-x-gallery"><img src={e.src} alt="" /></section>;
+    if (e.kind === "summary") return (
+      <section key={k} className="m-x"><MagTitle en={e.en} ko={e.title} /><nav className="m-tabs center">{e.items.map((t, j) => <span key={j}>{t}</span>)}</nav></section>
+    );
+    if (e.kind === "price") return <section key={k} className="m-x gray"><MagTitle en="PRICE" ko={product.name} /><p className="m-x-price">{price}</p></section>;
+    return <section key={k} className="m-x"><span className="m-x-en">{e.en}</span><i className="m-x-line" /><h2>{e.title}</h2><p>{e.body}</p></section>;
+  });
+  return <PageStack nodeRef={nodeRef} className="tpl-mag" style={THEMES[theme]} pages={fitPages(base, extras, data.pages)} />;
 }
 
 export const LAYOUTS = { 매거진: MagazineTemplate, 기본: DetailTemplate };
@@ -474,7 +484,10 @@ function ContentView({ content, product, onSaved, onDeleted }) {
     setBusy(true); setErr("");
     try {
       const base = product.name.replace(/[\\/:*?"<>|\s]+/g, "_");
-      if (content.kind === "detail") await downloadPng(detailRef.current, `${base}_상세페이지.png`, mobile ? 3 : 1);
+      if (content.kind === "detail") {
+        const pages = [...detailRef.current.querySelectorAll(":scope > .pg")];
+        for (let i = 0; i < pages.length; i++) await downloadPng(pages[i], `${base}_상세${String(i + 1).padStart(2, "0")}.png`, mobile ? 3 : 1);
+      }
       else for (let i = 0; i < data.cards.length; i++) await downloadPng(cardRefs.current[i], `${base}_카드${i + 1}.png`);
     } catch (e) { setErr("PNG 변환 실패: " + e.message); } finally { setBusy(false); }
   };
@@ -484,7 +497,12 @@ function ContentView({ content, product, onSaved, onDeleted }) {
     try { await api(`/contents/${content.id}`, { method: "DELETE" }); onDeleted(); }
     catch (e) { setErr("삭제 실패: " + e.message); setBusy(false); }
   };
-  const editable = Object.fromEntries(Object.entries(data).filter(([k]) => k !== "missing_info"));
+  const downloadLong = async () => {
+    setBusy(true); setErr("");
+    try { await downloadPng(detailRef.current, `${product.name.replace(/[\\/:*?"<>|\s]+/g, "_")}_상세페이지_통이미지.png`, mobile ? 3 : 1); }
+    catch (e) { setErr("PNG 변환 실패: " + e.message); } finally { setBusy(false); }
+  };
+  const editable = Object.fromEntries(Object.entries(data).filter(([k]) => k !== "missing_info" && k !== "pages"));
 
   return (
     <div className="panel">
@@ -501,7 +519,8 @@ function ContentView({ content, product, onSaved, onDeleted }) {
           </select>
           <button className="ghost" onClick={() => (editing ? (setData(content.data), setEditing(false)) : setEditing(true))}>{editing ? "취소" : "문구 수정"}</button>
           {editing && <button onClick={save} disabled={busy}>저장</button>}
-          <button onClick={download} disabled={busy || editing}>PNG 다운로드</button>
+          <button onClick={download} disabled={busy || editing}>{content.kind === "detail" ? "PNG 다운로드 (장별)" : "PNG 다운로드"}</button>
+          {content.kind === "detail" && <button className="ghost" onClick={downloadLong} disabled={busy || editing}>통이미지</button>}
           <button className="ghost danger" onClick={remove} disabled={busy || editing}>삭제</button>
         </div>
       </div>

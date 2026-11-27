@@ -294,3 +294,31 @@ button.x { padding:0 6px; line-height:18px; } .thumb .x { position:absolute; top
 .detail-scale.mobile .zoom { zoom:1; width:390px; border-radius:28px; overflow:hidden; box-shadow:0 0 0 8px #1f2328, 0 10px 30px rgba(0,0,0,.25); margin:12px auto; }
 @media (max-width:900px) { .detail-scale.mobile .zoom { zoom:.8; } }
 .ghost.danger { color:var(--hi); border-color:color-mix(in srgb, var(--hi) 40%, var(--line)); }
+
+/* ---------- 상세페이지 장(page) 구분 ---------- */
+.tpl-detail .pg { background:#fff; } .tpl-mag .pg { background:#fff; }
+.preview .pg { position:relative; }
+.preview .pg + .pg { border-top:3px dashed #f59e0b; }
+.preview .pg::after { content:attr(data-pg); position:absolute; top:8px; right:8px; z-index:5; font:700 13px/1 system-ui,sans-serif;
+  color:#fff; background:rgba(217,119,6,.92); padding:5px 9px; border-radius:99px; }
+.detail-scale:not(.mobile) .pg::after { font-size:20px; padding:7px 13px; }
+
+/* 덧붙이는 장: 기본 레이아웃 */
+.d-x-gallery { padding:0 !important; } .d-x-gallery img { display:block; width:100%; height:auto; }
+.d-x-msg { background:var(--ac-soft); padding:110px 72px !important; }
+.d-x-msg.dark { background:var(--ac-deep); color:#fff; } .d-x-msg.dark .d-title h2 { color:#fff; } .d-x-msg.dark .d-title span { color:var(--ac-pop); }
+.d-x-title { font-size:42px; line-height:1.32; font-weight:900; margin-top:24px !important; }
+.d-x-price { font-size:64px; font-weight:900; color:var(--ac-pop); }
+
+/* 덧붙이는 장: 매거진 레이아웃 */
+.m-points.cont { padding-top:8px !important; }
+.m-x-gallery img { display:block; width:100%; height:auto; }
+.m-x { padding:56px 24px !important; text-align:center; }
+.m-x.gray { background:#f6f6f6; }
+.m-x-en { display:block; font-size:12px; font-weight:600; letter-spacing:.24em; color:#8a8a8a; }
+.m-x-line { display:block; width:24px; height:2px; background:var(--ac-deep); margin:14px auto 16px; }
+.m-x h2 { font-size:19px; font-weight:800; letter-spacing:-.03em; }
+.m-x p { font-size:13px; color:#777; margin-top:8px; }
+.m-x-price { font-size:30px !important; font-weight:900; color:#111 !important; }
+.m-tabs.center { justify-content:center; border-bottom:0; padding:0; }
+.m-tabs.center span { color:#111; font-weight:600; border:1px solid #ddd; padding:6px 14px; border-radius:99px; margin:0; }
