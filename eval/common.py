@@ -44,7 +44,12 @@ def load_jsonl(path: str) -> list[dict]:
     return [json.loads(l) for l in p.read_text(encoding="utf-8").splitlines() if l.strip()]
 
 
-def check_analyzer(analyzer: str):
+def check_analyzer(analyzer: str, transport: str = "api"):
+    if analyzer == "llm" and transport == "cli":
+        import cli_transport
+
+        cli_transport.install()
+        return
     if analyzer == "llm" and not llm.api_key():
         sys.exit("[중단] API 키가 없습니다. backend/.env 에 ANTHROPIC_API_KEY 또는 CLAUDE_API_KEY 를 넣거나, "
                  "규칙 기반 분석기를 평가하려면 --analyzer rules 를 쓰세요.")
@@ -107,3 +112,6 @@ def add_common_args(ap, default_data: str):
     ap.add_argument("--note", default="", help="이번 실험의 변경 내용 메모")
     ap.add_argument("--analyzer", choices=["llm", "rules"], default="llm",
                     help="llm: Claude(claude-haiku-5-5), rules: 규칙 기반 대체 분석기 (기본 llm)")
+    ap.add_argument("--transport", choices=["api", "cli"], default="api",
+                    help="api: Anthropic API(.env 키, 크레딧), cli: Claude Code 헤드리스 `claude -p`(구독 플랜 사용량). "
+                         "cli 결과는 experiments.csv analyzer 열에 llm-cli 로 남아 api 결과와 구분된다")

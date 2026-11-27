@@ -1,6 +1,7 @@
 """루브릭 채점 평가: 실제 파이프라인과 같이 classify → extract → score 를 거친 점수를 정답과 비교한다.
 
   python eval/score_eval.py --data eval/data/commerce_score_eval.jsonl --limit 5 --note "스모크"
+  python eval/score_eval.py --data eval/data/commerce_score_eval_v2.jsonl --variant B2   # 기법 실험 (eval/score_variants.py)
 
 지표: 4항목 전부 일치율, 항목별 exact / within1 / MAE / bias(예측-정답, +면 과대), 합계(0~12) MAE.
 결과: eval/results/<타임스탬프>_score_<version>/predictions.csv + eval/results/experiments.csv 1행 누적.
@@ -41,13 +42,23 @@ def agg(rows):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     c.add_common_args(ap, "eval/data/commerce_score_eval.jsonl")
+    ap.add_argument("--variant", help="eval/score_variants.py 의 변형 이름 (예: B2). 앞 단계는 캐시를 쓴다. "
+                                      "생략하면 서비스 파이프라인 classify → extract → score")
     a = ap.parse_args()
-    c.check_analyzer(a.analyzer)
+    c.check_analyzer(a.analyzer, a.transport)
 
     items = c.load_jsonl(a.data)[: a.limit]
+    predict = make_predict(a.analyzer)
+    if a.variant:
+        import score_variants as sv
+
+        predict = sv.make_predict(a.variant, sv.upstream_cache(a.data, items, a.workers))
+        if a.version == "v1":
+            a.version = a.variant
+        a.note = a.note or sv.VARIANTS[a.variant][0]
     model = c.llm.MODEL if a.analyzer == "llm" else "rules"
-    print(f"{len(items)}문항 채점 평가 ({model}, workers={a.workers})")
-    results = c.run_parallel(items, make_predict(a.analyzer), a.workers)
+    print(f"{len(items)}문항 채점 평가 ({model}, workers={a.workers}{', ' + a.variant if a.variant else ''})")
+    results = c.run_parallel(items, predict, a.workers)
     ok = [r for r in results if r["pred"]]
     m = agg(ok)
     m["failed"] = len(results) - len(ok)
@@ -65,7 +76,7 @@ def main():
     ms = [r["ms"] for r in results]
     c.append_log({
         "experiment_id": exp, "date": f"{datetime.now():%Y-%m-%d %H:%M:%S}", "task": "score", "version": a.version,
-        "analyzer": a.analyzer, "model": model, "dataset": a.data,
+        "analyzer": "llm-cli" if a.analyzer == "llm" and a.transport == "cli" else a.analyzer, "model": model, "dataset": a.data,
         "n": len(results), "failed": m["failed"], "avg_ms": round(sum(ms) / len(ms)) if ms else "",
         "all_exact": f"{m['all_exact']:.4f}", "sum_mae": f"{m['sum_mae']:.3f}",
         **{f"{k}_{s}": f"{m[k][s]:.4f}" for k in c.DIMS for s in ("exact", "within1", "mae", "bias")},

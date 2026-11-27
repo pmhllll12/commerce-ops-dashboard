@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 
 from . import shop
 from .prompts import (ANSWER_PROMPT, ANSWER_SCHEMA, CLASSIFY_PROMPT, CLASSIFY_SCHEMA, EXTRACT_PROMPT,
-                      EXTRACT_SCHEMA, SCORING_PROMPT, SCORING_SCHEMA)
+                      EXTRACT_SCHEMA, SCORING_FACTS_PROMPT, SCORING_FACTS_SCHEMA)
 
 _BACKEND = Path(__file__).resolve().parent.parent
 load_dotenv(_BACKEND / ".env")          # backend/.env 우선
@@ -47,6 +47,7 @@ class Analysis(BaseModel):
     classification: dict = Field(default_factory=dict)  # {reason, category, confidence}
     extraction: dict = Field(default_factory=dict)      # 추출 단계 원본
     scoring: dict = Field(default_factory=dict)         # {money|time|emotion|risk: {score, reason}}
+    scoring_facts: dict = Field(default_factory=dict)   # 채점 v4: 모델이 고른 사실 (점수는 코드 규칙으로 계산)
     steps: list = Field(default_factory=list)           # [{name, ms, usage}]
 
     @property
@@ -110,11 +111,71 @@ def extract(channel: str, content: str, author: str, category: str) -> tuple[dic
     return data, usage
 
 
-def score(channel: str, content: str, author: str, category: str, extraction: dict) -> tuple[dict, dict]:
-    """STEP 3. 루브릭 4항목 채점 ({money|time|emotion|risk: {score, reason}}, usage)"""
-    return _json_call(SCORING_PROMPT, SCORING_SCHEMA,
+def score_facts(channel: str, content: str, author: str, category: str, extraction: dict) -> tuple[dict, dict]:
+    """STEP 3a. 채점에 쓸 사실 고르기 (SCORING_FACTS_SCHEMA, usage). 점수는 매기지 않는다."""
+    return _json_call(SCORING_FACTS_PROMPT, SCORING_FACTS_SCHEMA,
                       f"{_ticket_text(channel, content, author)}\n사전 분류: {category}\n"
                       f"추출 결과: {json.dumps(extraction, ensure_ascii=False)}")
+
+
+_MONEY_CASE = {"none": (0, "돈이 걸리지 않음"), "small": (1, "소액(쿠폰·배송비·차액·일부 하자 등)이 걸림"),
+               "full": (2, "상품 금액 전체가 걸림"), "wrong_charge": (3, "고객 돈이 잘못 빠져나감")}
+_DEADLINE = {"none": (0, "처리할 일이 없음"), "days": (1, "며칠 안에 처리하면 됨"),
+             "soon": (2, "하루 이틀 안에 처리해야 함"), "today": (3, "오늘 처리하지 않으면 되돌릴 수 없음")}
+
+
+def _score_candidates(f: dict, is_review: bool) -> dict:
+    """항목별 (점수, 근거) 후보. 항목 점수는 후보 중 최댓값이다. eval/data/score_label_guide.md 관례를 코드로 옮긴 규칙."""
+    neg_review = is_review and f["negative_review"]
+    rules = {
+        "money": [_MONEY_CASE[f["money_case"]],
+                  (2, "안전 문제가 있는 상품") if f["safety_hazard"] else None,  # 리뷰여도 상품 금액 전체가 걸림
+                  (2, "위생 문제가 있는 상품") if f["hygiene"] else None],
+        "time": [_DEADLINE[f["deadline"]],
+                 ((3, "화재 등 위험이 이어지는 중") if f["danger_ongoing"] else (2, "안전 문제 신고"))
+                 if f["safety_hazard"] else None,
+                 (2, "위생·변질 문제") if f["hygiene"] else None,
+                 (2, "재문의") if f["repeat_inquiry"] else None,
+                 (1, "부정적인 공개 리뷰") if neg_review else None],
+        "emotion": [(3, "비하·욕설") if f["abusive"] else None,
+                    (3, "재구매 거부·탈퇴 의사") if f["churn"] else None,
+                    (3, "소비자원·법적 조치 언급") if f["legal"] else None,
+                    (2, "재문의") if f["repeat_inquiry"] else None,
+                    (2, "일주일 이상 기다림") if f["waited_week"] else None,
+                    (2, "다른 구매자 경고·최저 별점") if f["public_warning"] else None,
+                    (2, "강한 불만") if f["strong_complaint"] else None,
+                    (2, "실제 안전 사고를 겪음") if f["safety_incident"] else None,
+                    (1, "불만·문제 신고") if f["complaint"] else None,
+                    (1, "안전 문제 신고") if f["safety_hazard"] else None,
+                    (1, "위생 문제 신고") if f["hygiene"] else None],
+        "risk": [(3, "신체 상해·화재·감전 등 안전 문제") if f["safety_hazard"] else None,
+                 (2, "위생·식품 변질") if f["hygiene"] else None,
+                 (2, "다른 고객도 같은 문제일 가능성") if f["multi_customer"] else None,
+                 (1, "부정적인 공개 리뷰") if neg_review else None],
+    }
+    return {k: [c for c in v if c] for k, v in rules.items()}
+
+
+def facts_to_scores(f: dict, is_review: bool) -> dict:
+    """STEP 3b. 사실 → 루브릭 점수 {money|time|emotion|risk: 0~3}."""
+    return {k: max((p for p, _ in cands), default=0) for k, cands in _score_candidates(f, is_review).items()}
+
+
+def scoring_from_facts(f: dict, is_review: bool) -> dict:
+    """사실 → 기존 화면·우선순위 계산과 같은 모양 {money|time|emotion|risk: {score, reason}}.
+    근거는 그 점수를 정한 사실만 적는다."""
+    out = {}
+    for k, cands in _score_candidates(f, is_review).items():
+        top = max((p for p, _ in cands), default=0)
+        why = [w for p, w in cands if p == top] if top else [w for _, w in cands[:1]]
+        out[k] = {"score": top, "reason": ", ".join(why) or "해당 사실 없음"}
+    return out
+
+
+def score(channel: str, content: str, author: str, category: str, extraction: dict) -> tuple[dict, dict]:
+    """STEP 3. 루브릭 4항목 채점 ({money|time|emotion|risk: {score, reason}}, usage). 채점 v4: 사실 → 코드 규칙."""
+    facts, usage = score_facts(channel, content, author, category, extraction)
+    return scoring_from_facts(facts, channel == CHANNEL["review"]), usage
 
 
 def _pick_order_id(text: str, model_value: Optional[str]) -> Optional[str]:
@@ -137,7 +198,8 @@ def _urgency_from_total(total: int) -> int:
     return min(5, 1 + total // 3)
 
 
-def _build(text: str, kind: str, cls: dict, ext: dict, sc: dict, steps: list) -> Analysis:
+def _build(text: str, kind: str, cls: dict, ext: dict, sc: dict, steps: list,
+           facts: Optional[dict] = None) -> Analysis:
     detail = ext.get("sentiment", "중립")
     return Analysis(
         category=cls["category"],
@@ -147,7 +209,7 @@ def _build(text: str, kind: str, cls: dict, ext: dict, sc: dict, steps: list) ->
         product=ext.get("product") or None,
         requested_action=ext.get("request") or None,
         summary=ext.get("detail") or text.strip()[:60],
-        classification=cls, extraction=ext, scoring=sc, steps=steps,
+        classification=cls, extraction=ext, scoring=sc, scoring_facts=facts or {}, steps=steps,
     )
 
 
@@ -155,8 +217,9 @@ def _claude(text: str, kind: str, author: str = "") -> Analysis:
     channel = CHANNEL.get(kind, "1:1문의")
     cls, s1 = _timed("classify", lambda: classify(channel, text, author))
     ext, s2 = _timed("extract", lambda: extract(channel, text, author, cls["category"]))
-    sc, s3 = _timed("score", lambda: score(channel, text, author, cls["category"], ext))
-    return _build(text, kind, cls, ext, sc, [s1, s2, s3])
+    facts, s3 = _timed("score", lambda: score_facts(channel, text, author, cls["category"], ext))
+    sc = scoring_from_facts(facts, channel == CHANNEL["review"])
+    return _build(text, kind, cls, ext, sc, [s1, s2, s3], facts)
 
 
 # ------------------------------------------------------------------ 규칙 기반 대체
