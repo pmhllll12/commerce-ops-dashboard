@@ -41,42 +41,85 @@ async function downloadPng(node, filename) {
 }
 
 // ------------------------------------------------------------------ 상품 입력
+const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
+const MAX_IMAGES = 10;
+const MAX_IMAGE_MB = 5;
+
 function ProductForm({ product, onSaved }) {
   const [f, setF] = useState(EMPTY);
+  const [pending, setPending] = useState([]); // 새 상품 등록 전에 고른 사진 [{file, url}]
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   useEffect(() => {
     setF(product ? Object.fromEntries(Object.keys(EMPTY).map((k) => [k, product[k] ?? ""])) : EMPTY);
+    setPending((old) => { old.forEach((p) => URL.revokeObjectURL(p.url)); return []; });
     setErr("");
   }, [product?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- 사진 업로드 후 다시 불러와도 입력 중인 값은 유지
 
   const body = () => ({ ...f, price: f.price === "" ? null : Number(String(f.price).replace(/[^\d]/g, "")) });
+  const sendImages = async (pid, files) => {
+    for (const file of files) {
+      await api(`/products/${pid}/images`, { method: "POST", body: JSON.stringify({ filename: file.name, data: await readAsDataURL(file) }) });
+    }
+  };
   const save = async () => {
     setBusy(true); setErr("");
+    let pid = product?.id;
     try {
-      const p = product
-        ? await api(`/products/${product.id}`, { method: "PUT", body: JSON.stringify(body()) })
-        : await api("/products", { method: "POST", body: JSON.stringify(body()) });
-      onSaved(p.id);
-    } catch (e) { setErr(e.message); } finally { setBusy(false); }
-  };
-  const upload = async (files) => {
-    setBusy(true); setErr("");
-    try {
-      for (const file of files) {
-        await api(`/products/${product.id}/images`, { method: "POST", body: JSON.stringify({ filename: file.name, data: await readAsDataURL(file) }) });
+      if (product) {
+        await api(`/products/${product.id}`, { method: "PUT", body: JSON.stringify(body()) });
+      } else {
+        pid = (await api("/products", { method: "POST", body: JSON.stringify(body()) })).id;
+        await sendImages(pid, pending.map((p) => p.file));  // 등록과 함께 고른 사진도 올린다
       }
-      onSaved(product.id);
-    } catch (e) { setErr(e.message); } finally { setBusy(false); }
+      onSaved(pid);
+    } catch (e) {
+      setErr(pid && !product ? `상품은 등록됐지만 사진 업로드에 실패했습니다: ${e.message}` : e.message);
+      if (pid) onSaved(pid);
+    } finally { setBusy(false); }
+  };
+  const pick = async (files) => {
+    const current = product ? product.images.length : pending.length;
+    const bad = files.find((x) => !IMAGE_TYPES.includes(x.type) || x.size > MAX_IMAGE_MB * 1024 * 1024);
+    if (bad) return setErr(`${bad.name}: PNG·JPG·WEBP, ${MAX_IMAGE_MB}MB 이하만 올릴 수 있습니다.`);
+    if (current + files.length > MAX_IMAGES) return setErr(`사진은 ${MAX_IMAGES}장까지 올릴 수 있습니다.`);
+    setErr("");
+    if (!product) {  // 등록 전: 미리보기만 해 두고 등록할 때 함께 올린다
+      setPending([...pending, ...files.map((file) => ({ file, url: URL.createObjectURL(file) }))]);
+      return;
+    }
+    setBusy(true);
+    try { await sendImages(product.id, files); onSaved(product.id); }
+    catch (e) { setErr(e.message); } finally { setBusy(false); }
   };
   const removeImage = async (url) => {
+    if (!product) { URL.revokeObjectURL(url); return setPending(pending.filter((p) => p.url !== url)); }
     await api(`/products/${product.id}`, { method: "PUT", body: JSON.stringify({ ...body(), images: product.images.filter((u) => u !== url) }) });
     onSaved(product.id);
   };
+  const thumbs = product ? product.images : pending.map((p) => p.url);
 
   return (
     <div className="panel">
-      <h3>{product ? "상품 정보 수정" : "새 상품 등록"}</h3>
+      <div className="row between form-head">
+        <h3>{product ? "상품 정보 수정" : "새 상품 등록"}</h3>
+        <button onClick={save} disabled={busy || !f.name.trim()} title={f.name.trim() ? "" : "상품명을 입력하세요"}>
+          {busy ? "처리 중…" : product ? "저장" : pending.length ? `등록 (사진 ${pending.length}장)` : "등록"}
+        </button>
+      </div>
+      {err && <div className="error">{err}</div>}
+      <label className="field">
+        <span>사진 ({thumbs.length}/{MAX_IMAGES}) · 첫 번째 사진이 대표 이미지가 됩니다</span>
+        <input type="file" accept={IMAGE_TYPES.join(",")} multiple disabled={busy}
+          onChange={(e) => { pick([...e.target.files]); e.target.value = ""; }} />
+      </label>
+      {thumbs.length > 0 && (
+        <div className="thumbs">
+          {thumbs.map((u) => (
+            <div key={u} className="thumb"><img src={u} alt="" /><button className="ghost x" onClick={() => removeImage(u)} title="삭제">×</button></div>
+          ))}
+        </div>
+      )}
       {FIELDS.map(([k, label, type]) => (
         <label key={k} className="field">
           <span>{label}</span>
@@ -86,22 +129,6 @@ function ProductForm({ product, onSaved }) {
         </label>
       ))}
       <p className="muted small">입력한 내용만 문구에 쓰입니다. 소재·사이즈처럼 비워 둔 항목은 지어내지 않고 '입력에 없는 정보'로 알려 줍니다.</p>
-      {product && (
-        <>
-          <h4>사진 ({product.images.length}/10)</h4>
-          <div className="thumbs">
-            {product.images.map((u) => (
-              <div key={u} className="thumb"><img src={u} alt="" /><button className="ghost x" onClick={() => removeImage(u)} title="삭제">×</button></div>
-            ))}
-          </div>
-          <input type="file" accept="image/png,image/jpeg,image/webp" multiple disabled={busy}
-            onChange={(e) => { upload([...e.target.files]); e.target.value = ""; }} />
-        </>
-      )}
-      {err && <div className="error">{err}</div>}
-      <div className="row" style={{ marginTop: 8 }}>
-        <button onClick={save} disabled={busy || !f.name.trim()}>{product ? "저장" : "등록"}</button>
-      </div>
     </div>
   );
 }

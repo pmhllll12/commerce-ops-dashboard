@@ -99,3 +99,4 @@ button.x { padding:0 6px; line-height:18px; } .thumb .x { position:absolute; top
 .role-cta { background:#1f2328; color:#fff; } .role-cta .c-inner { top:0; display:flex; flex-direction:column; justify-content:center; text-align:center; background:none; }
 .c-price { font-size:64px; font-weight:800; color:#5eead4; margin:40px 0 0; }
 .role-point:not(:has(.c-bg)) .c-inner, .role-info:not(:has(.c-bg)) .c-inner { top:0; display:flex; flex-direction:column; justify-content:center; }
+.form-head { margin-bottom:8px; } .form-head h3 { margin:0; }
