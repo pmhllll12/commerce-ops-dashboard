@@ -165,3 +165,11 @@ def edit_content(cid: int, body: ContentEditIn):
         conn.execute("UPDATE contents SET data=?, warnings=?, updated_at=datetime('now') WHERE id=?",
                      (content.dumps(data), content.dumps(warnings), cid))
         return _content(conn, cid)
+
+
+@router.delete("/contents/{cid}", status_code=204)
+def delete_content(cid: int):
+    """만든 상세페이지·카드뉴스 하나를 지운다. 상품과 사진은 그대로 둔다."""
+    with connect() as conn:
+        _content(conn, cid)  # 없으면 404
+        conn.execute("DELETE FROM contents WHERE id=?", (cid,))

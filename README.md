@@ -57,6 +57,7 @@ npm run build    # frontend/dist 에 빌드
 | POST | `/api/products/{id}/detail-page` | 상세페이지 문구 생성 (`tone`: 기본·감성·전문·친근) |
 | POST | `/api/products/{id}/card-news` | 카드뉴스 문구 생성 (`tone`, `cards`: 3~10장) |
 | PUT | `/api/contents/{id}` | 생성한 문구 수정 저장 (저장할 때 다시 검사) |
+| DELETE | `/api/contents/{id}` | 생성한 상세페이지·카드뉴스 삭제 (상품·사진은 유지, 204) |
 
 ## 분석 결과와 우선순위
 

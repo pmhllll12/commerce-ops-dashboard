@@ -8,7 +8,7 @@ const api = async (path, opts) => {
     try { msg = JSON.parse(msg).detail ?? msg; } catch { /* 원문 그대로 */ }
     throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
   }
-  return res.json();
+  return res.status === 204 ? null : res.json();
 };
 
 const EMPTY = { name: "", price: "", category: "", features: "", materials: "", sizes: "", care: "", target: "", notes: "" };
@@ -449,7 +449,7 @@ function CardTemplate({ card, index, total, product, theme, nodeRef }) {
 }
 
 // ------------------------------------------------------------------ 결과 보기
-function ContentView({ content, product, onSaved }) {
+function ContentView({ content, product, onSaved, onDeleted }) {
   const [data, setData] = useState(content.data);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -477,6 +477,12 @@ function ContentView({ content, product, onSaved }) {
       else for (let i = 0; i < data.cards.length; i++) await downloadPng(cardRefs.current[i], `${base}_카드${i + 1}.png`);
     } catch (e) { setErr("PNG 변환 실패: " + e.message); } finally { setBusy(false); }
   };
+  const remove = async () => {
+    if (!window.confirm(`${KIND[content.kind]} #${content.id}을(를) 삭제할까요? 되돌릴 수 없습니다.`)) return;
+    setBusy(true); setErr("");
+    try { await api(`/contents/${content.id}`, { method: "DELETE" }); onDeleted(); }
+    catch (e) { setErr("삭제 실패: " + e.message); setBusy(false); }
+  };
   const editable = Object.fromEntries(Object.entries(data).filter(([k]) => k !== "missing_info"));
 
   return (
@@ -495,6 +501,7 @@ function ContentView({ content, product, onSaved }) {
           <button className="ghost" onClick={() => (editing ? (setData(content.data), setEditing(false)) : setEditing(true))}>{editing ? "취소" : "문구 수정"}</button>
           {editing && <button onClick={save} disabled={busy}>저장</button>}
           <button onClick={download} disabled={busy || editing}>PNG 다운로드</button>
+          <button className="ghost danger" onClick={remove} disabled={busy || editing}>삭제</button>
         </div>
       </div>
       {content.analyzer !== "claude-haiku-5-5" && <p className="warn-box">AI 생성이 불가해 입력값으로 채운 기본 문구입니다 ({content.analyzer}).</p>}
@@ -598,7 +605,8 @@ export default function ContentStudio() {
                 ))}
               </div>
             )}
-            {content ? <ContentView key={content.id} content={content} product={product} onSaved={() => load(product.id)} />
+            {content ? <ContentView key={content.id} content={content} product={product} onSaved={() => load(product.id)}
+                onDeleted={() => { setContentId(null); load(product.id); }} />
               : <div className="panel muted">상세페이지나 카드뉴스를 생성하면 여기에 미리보기가 나옵니다.</div>}
           </>
         ) : <div className="panel muted">오른쪽에서 상품을 등록하거나 목록에서 선택하세요.</div>}
