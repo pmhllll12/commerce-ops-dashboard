@@ -128,8 +128,8 @@ def product_text(p: dict) -> str:
 
 
 def _lines(text: Optional[str]) -> list[str]:
-    """줄바꿈·쉼표·가운뎃점으로 나눈 항목 (앞의 '-', '•' 제거)."""
-    parts = re.split(r"[\n,;]+", text or "")
+    """줄바꿈·쉼표·세미콜론으로 나눈 항목 (앞의 '-', '•' 제거). '1,000mg' 같은 천 단위 쉼표는 나누지 않는다."""
+    parts = re.split(r"[\n;]+|,(?!\d{3}(?!\d))", text or "")
     return [re.sub(r"^\s*[-•·*]\s*", "", s).strip() for s in parts if s.strip(" -•·*")]
 
 
@@ -138,7 +138,8 @@ BANNED = [
     ("최고", r"최고"), ("최상", r"최상"), ("최초", r"최초"), ("1위", r"(?<!\d)1\s*위"), ("유일", r"유일"),
     ("완벽", r"완벽"), ("100%", r"100\s*%|백\s*퍼센트"), ("무조건", r"무조건"), ("절대", r"절대"),
     ("치료", r"치료"), ("완치", r"완치"), ("예방", r"예방"), ("특효", r"특효"), ("면역력", r"면역력"),
-    ("다이어트 효과", r"다이어트\s*효과|살\s*빠"), ("부작용 없음", r"부작용\s*(이\s*)?없"), ("재생", r"재생"),
+    ("다이어트 효과", r"다이어트\s*효과|살\s*빠"), ("부작용 없음", r"부작용\s*(이\s*)?없"),
+    ("재생", r"(피부|세포|모발|두피|조직|손상)\s*재생|재생\s*(효과|크림|기능)"),  # '12시간 재생'(재생 시간)은 제외
 ]
 
 
@@ -229,7 +230,11 @@ def _extra_cards(p: dict) -> list[dict]:
         _card("info", "SHARE", "필요한 분께 공유해 주세요", p["name"]),
         _card("info", "Q&A", "궁금한 점이 있으신가요?", "댓글이나 문의로 남겨 주세요"),
         _card("info", "FOLLOW", "새 소식을 가장 먼저 받아 보세요", "팔로우하고 다음 소식도 확인하세요"),
-    ]
+        _card("info", "DETAIL", "자세한 정보는 상품 페이지에서", "옵션과 구성을 확인해 보세요"),
+        _card("info", "CHECK", "주문 전에 확인해 주세요", "옵션·수량·배송지를 한 번 더 확인해 주세요"),
+        _card("info", "THANKS", "끝까지 봐 주셔서 감사해요", p["name"]),
+        _card("info", "ALARM", "알림 설정하고 소식 받기", "새 상품과 안내를 놓치지 마세요"),
+    ]  # 최대 10장(가운데 8장)을 입력이 전혀 없어도 채울 수 있게 일반 안내 카드를 8장 이상 둔다
     return extra
 
 
@@ -293,23 +298,36 @@ def generate(kind: str, product: dict, tone: str = "기본", n_cards: int = 6) -
     return data, analyzer, usage
 
 
-def _generate(kind: str, product: dict, tone: str, n_cards: int) -> tuple[dict, str, dict]:
+def rules_generate(kind: str, product: dict, n_cards: int) -> dict:
+    return _rules_detail(product) if kind == "detail" else _rules_cardnews(product, n_cards)
+
+
+def user_text(kind: str, product: dict, tone: str, n_cards: int) -> str:
     tone = tone if tone in TONES else "기본"
-    rules = (lambda: _rules_detail(product)) if kind == "detail" else (lambda: _rules_cardnews(product, n_cards))
-    if not llm.api_key():
-        return rules(), "rules", {}
-    prompt, schema = (DETAIL_PROMPT, DETAIL_SCHEMA) if kind == "detail" else (CARDNEWS_PROMPT, CARDNEWS_SCHEMA)
     user = f"{product_text(product)}\n\n톤: {tone} ({TONES[tone]})"
     if kind == "cardnews":
         user += f"\n카드 장수: {n_cards}장"
+    return user
+
+
+def llm_generate(kind: str, product: dict, tone: str, n_cards: int) -> tuple[dict, dict]:
+    """LLM 생성 + 코드 후처리. 실패·거절은 예외로 올린다 (평가 스크립트도 이 함수를 쓴다)."""
+    prompt, schema = (DETAIL_PROMPT, DETAIL_SCHEMA) if kind == "detail" else (CARDNEWS_PROMPT, CARDNEWS_SCHEMA)
+    data, usage = llm._json_call(prompt, schema, user_text(kind, product, tone, n_cards))
+    if kind == "cardnews":
+        data = _fit_cards(data, n_cards, product)
+    return data, usage
+
+
+def _generate(kind: str, product: dict, tone: str, n_cards: int) -> tuple[dict, str, dict]:
+    if not llm.api_key():
+        return rules_generate(kind, product, n_cards), "rules", {}
     try:
-        data, usage = llm._json_call(prompt, schema, user)
-        if kind == "cardnews":
-            data = _fit_cards(data, n_cards, product)
+        data, usage = llm_generate(kind, product, tone, n_cards)
         return data, llm.MODEL, usage
     except Exception as exc:  # 네트워크/검증/거절 시에도 기능은 계속 동작
         print(f"[content] fallback to rules: {type(exc).__name__}: {exc}")
-        return rules(), "rules(fallback)", {}
+        return rules_generate(kind, product, n_cards), "rules(fallback)", {}
 
 
 ADDED_FIELDS = {"detail": ("keywords", "recommend")}
