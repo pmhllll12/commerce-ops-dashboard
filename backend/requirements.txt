@@ -3,3 +3,10 @@ uvicorn[standard]>=0.30
 anthropic
 pydantic>=2.7
 python-dotenv
+# 정책 검색 (CPU torch는 https://download.pytorch.org/whl/cpu 에서 설치)
+torch==2.15.0
+sentence-transformers==6.3.0
+rank-bm25==0.2.2
+numpy
+# 형태소 BM25용. Windows 애플리케이션 제어가 DLL을 막으면 글자 2-gram으로 자동 대체
+kiwipiepy==0.25.1
