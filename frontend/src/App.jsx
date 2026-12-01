@@ -120,8 +120,21 @@ function AnswerPanel({ item, onChanged }) {
             <dt>대상 주문</dt><dd>{r.order_id || "특정 못 함"}</dd>
             <dt>주문 요약</dt><dd>{r.order_summary}</dd>
             <dt>처리 판단</dt><dd>{r.policy_check}</dd>
+            <dt>근거 조항</dt>
+            <dd>
+              {ans.policy_clauses?.length ? (
+                <ul className="clauses">
+                  {ans.policy_clauses.map((c) => (
+                    <li key={c.clause_id}><b>{c.ref} ({c.title})</b> {c.body}</li>
+                  ))}
+                </ul>
+              ) : "없음"}
+            </dd>
             <dt>검토</dt><dd>{r.needs_human_review ? "상담원 판단 필요" : "바로 처리 가능"}</dd>
           </dl>
+          {ans.warnings?.length > 0 && (
+            <ul className="warnings">{ans.warnings.map((w, i) => <li key={i}>⚠ {w}</li>)}</ul>
+          )}
           <ol className="actions">{r.actions.map((a, i) => <li key={i}>{a}</li>)}</ol>
           <p className="reply">{r.customer_reply}</p>
           <small className="muted">

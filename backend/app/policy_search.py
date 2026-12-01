@@ -18,16 +18,19 @@ from .policy_index import CHUNKS_PATH, build
 
 log = logging.getLogger(__name__)
 
-EMBED_MODEL = "intfloat/multilingual-e5-small"
-RERANKER_MODEL = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
+# Phase 1 검색 평가(2026-12-01)로 채택: bge-m3 hybrid 후보 5개 → bge-reranker-v2-m3
+#   dev 최종정답률 0.89 / holdout 0.875 (FDE 구성 e5-small + mmarco는 0.76 / 0.75)
+EMBED_MODEL = "BAAI/bge-m3"
+RERANKER_MODEL = "BAAI/bge-reranker-v2-m3"
 POOL = 20          # RRF에 넣을 방식별 후보 수
 RRF_K = 60
-RERANK_CANDIDATES = 20
+RERANK_CANDIDATES = 5
 TOP_K = 3
 METHODS = ("vector", "bm25", "hybrid", "rerank")
 DEFAULT_METHOD = "rerank"
-# "관련 조항 없음" 임계값(방식별 Top-1 점수 기준). Phase 1 검색 평가에서 정한다. None이면 끄기.
-THRESHOLDS: dict[str, Optional[float]] = {"vector": None, "bm25": None, "hybrid": None, "rerank": None}
+# "관련 조항 없음" 임계값(방식별 점수 기준, dev 100건에서 탐색). None이면 끄기.
+# rerank: bge-reranker-v2-m3 점수, bm25: 글자 2-gram BM25 점수(모델 로딩 실패 시 대체 경로)
+THRESHOLDS: dict[str, Optional[float]] = {"vector": None, "bm25": 3.625, "hybrid": None, "rerank": 0.002}
 NO_MATCH = "관련 조항 없음"
 
 # 내용어 품사(FDE와 동일): 체언, 용언 어간, 일반부사, 어근, 외국어, 한자, 숫자
@@ -149,6 +152,28 @@ def default_index() -> PolicyIndex:
     return PolicyIndex()
 
 
+@lru_cache(maxsize=1)
+def _clause_rows() -> dict:
+    if not CHUNKS_PATH.exists():
+        build()
+    rows = [json.loads(l) for l in open(CHUNKS_PATH, encoding="utf-8") if l.strip()]
+    return {r["clause_id"]: r for r in rows}
+
+
+def clauses(ids: list[str]) -> list[dict]:
+    """clause_id → {clause_id, ref, title, body} (화면 표시용, 모델 로딩 없음). 없는 ID는 건너뛴다."""
+    rows = _clause_rows()
+    return [{k: rows[i][k] for k in ("clause_id", "ref", "title", "body")} for i in ids if i in rows]
+
+
+def warmup() -> None:
+    """서버 시작 시 백그라운드에서 모델을 미리 불러온다(첫 처리안 지연 방지). 실패해도 무시."""
+    try:
+        search_policy("반품 기간")
+    except Exception as e:
+        log.warning("policy search warmup 실패: %s", e)
+
+
 def search_policy(query: str, category: Optional[str] = None, k: int = TOP_K,
                   method: str = DEFAULT_METHOD, index: Optional[PolicyIndex] = None) -> dict:
     """search_policy 도구의 실제 구현.
@@ -157,7 +182,8 @@ def search_policy(query: str, category: Optional[str] = None, k: int = TOP_K,
     임베딩·리랭커 로딩이 실패하면 BM25로 대체하고 method에 "bm25(fallback)"을 남긴다.
     """
     idx = index or default_index()
-    q = f"{category} {query}".strip() if category else query.strip()
+    # category는 질의에 붙이지 않는다(Phase 1 검색 평가는 category 없이 측정). 호출 기록용으로만 받는다.
+    q = query.strip()
     used = method
     try:
         hits = idx.search(q, method, k)

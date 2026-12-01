@@ -15,7 +15,7 @@ from typing import Optional
 from dotenv import load_dotenv
 from pydantic import BaseModel, Field
 
-from . import shop
+from . import policy_search, shop
 from .prompts import (ANSWER_PROMPT, ANSWER_SCHEMA, CLASSIFY_PROMPT, CLASSIFY_SCHEMA, EXTRACT_PROMPT,
                       EXTRACT_SCHEMA, SCORING_FACTS_PROMPT, SCORING_FACTS_SCHEMA)
 
@@ -314,19 +314,23 @@ def ticket_block(kind: str, text: str, author: str, a: "Analysis") -> str:
     )
 
 
-def _answer_claude(block: str) -> tuple[dict, dict, list[dict]]:
+def _answer_claude(block: str, prompt: str = ANSWER_PROMPT, schema: dict = ANSWER_SCHEMA,
+                   tools: Optional[list] = None) -> tuple[dict, dict, list[dict]]:
     """(처리안 JSON, usage, 도구 호출 기록)
 
     1단계: 도구를 자유롭게 호출하며 주문을 조회한다 (tool_choice auto).
     2단계: 조회가 끝나면 같은 대화에 FINALIZE 를 붙이고 tool_choice none + JSON 스키마로 처리안을 받는다.
     (스키마를 처음부터 강제하면 모델이 도구를 건너뛰고 바로 JSON을 내버리기 때문에 두 단계로 나눈다.)
     system·tools 는 두 단계 모두 동일하게 보내 prefix cache 를 공유한다.
+    prompt/schema/tools 인자는 Phase 3 비교(도구 없음 v1, 사전 주입)용이며 서비스는 기본값을 쓴다.
+    search_policy 호출 기록에는 돌려준 clause_ids 를 남긴다(인용 검증용).
     """
-    system = [{"type": "text", "text": ANSWER_PROMPT, "cache_control": {"type": "ephemeral"}}]
+    tools = shop.TOOLS if tools is None else tools
+    system = [{"type": "text", "text": prompt, "cache_control": {"type": "ephemeral"}}]
     messages = [{"role": "user", "content": block}]
     usage, calls = {}, []
     for round_no in range(1, MAX_TOOL_ROUNDS + 1):
-        resp = _create(system=system, tools=shop.TOOLS, max_tokens=2048,
+        resp = _create(system=system, tools=tools, max_tokens=2048,
                        output_config={"effort": "medium"}, messages=messages)
         usage = _add_usage(usage, _usage(resp))
         messages.append({"role": "assistant", "content": resp.content})
@@ -337,7 +341,10 @@ def _answer_claude(block: str) -> tuple[dict, dict, list[dict]]:
             if b.type != "tool_use":
                 continue
             result, is_error = shop.execute_tool(b.name, b.input)
-            calls.append({"round": round_no, "name": b.name, "input": b.input, "is_error": is_error})
+            call = {"round": round_no, "name": b.name, "input": b.input, "is_error": is_error}
+            if b.name == "search_policy":
+                call["clause_ids"] = _clause_ids(result, is_error)
+            calls.append(call)
             results.append({"type": "tool_result", "tool_use_id": b.id, "content": result, "is_error": is_error})
         messages.append({"role": "user", "content": results})
     else:
@@ -347,12 +354,50 @@ def _answer_claude(block: str) -> tuple[dict, dict, list[dict]]:
             b.type == "text" and b.text.strip() for b in messages[-1]["content"]):
         messages.pop()  # 빈 assistant 턴은 보내지 않는다
     messages.append({"role": "user", "content": FINALIZE})
-    resp = _create(system=system, tools=shop.TOOLS, tool_choice={"type": "none"}, max_tokens=4096,
-                   output_config={"effort": "medium", "format": {"type": "json_schema", "schema": ANSWER_SCHEMA}},
+    resp = _create(system=system, tools=tools, tool_choice={"type": "none"}, max_tokens=4096,
+                   output_config={"effort": "medium", "format": {"type": "json_schema", "schema": schema}},
                    messages=messages)
     usage = _add_usage(usage, _usage(resp))
     text = "".join(b.text for b in resp.content if b.type == "text")
     return json.loads(text), usage, calls
+
+
+def _clause_ids(result: str, is_error: bool) -> list[str]:
+    """search_policy tool_result 문자열 → clause_id 목록 ("관련 조항 없음"·오류면 빈 목록)."""
+    if is_error:
+        return []
+    try:
+        return [r["clause_id"] for r in json.loads(result)]
+    except (ValueError, TypeError, KeyError):
+        return []
+
+
+POLICY_CATEGORIES = ("배송", "취소·환불", "교환·반품", "불량·파손", "결제·쿠폰")
+
+
+def verify_policy_refs(result: dict, calls: list[dict], category: str = "") -> list[str]:
+    """인용 검증(코드). policy_refs 가 이번 대화에서 search_policy 가 실제로 돌려준 clause_id 안에 있는지 본다.
+    벗어난 ID가 있으면 needs_human_review 를 true 로 바꾸고 경고를 돌려준다. result 를 직접 고친다."""
+    warnings = []
+    retrieved = {cid for c in calls if c["name"] == "search_policy" for cid in c.get("clause_ids", [])}
+    refs = result.get("policy_refs") or []
+    bad = [r for r in refs if r not in retrieved]
+    if bad:
+        result["needs_human_review"] = True
+        warnings.append(f"검색되지 않은 조항을 인용했습니다: {', '.join(bad)} → 상담원 확인 필요")
+    if category in POLICY_CATEGORIES and not any(c["name"] == "search_policy" for c in calls):
+        warnings.append("정책 관련 문의인데 정책 검색 없이 처리안을 만들었습니다.")
+    return warnings
+
+
+# 규칙 기반 대체 경로의 분류별 고정 정책 질의
+_RULE_POLICY_QUERY = {
+    "배송": "배송 지연 처리",
+    "취소·환불": "주문 취소 환불 기한",
+    "교환·반품": "단순변심 반품 교환 기간",
+    "불량·파손": "불량 오배송 반품 교환 기간",
+    "결제·쿠폰": "쿠폰 적립금 환불",
+}
 
 
 _RULE_ACTIONS = {
@@ -378,13 +423,27 @@ def _answer_rules(kind: str, author: str, a: "Analysis") -> tuple[dict, dict, li
                    f"{order['total']:,}원 · 주문일 {order['ordered_at']}")
     else:
         summary = "조회 안 함 (주문번호 없음)" if not a.order_id else f"{a.order_id} 주문을 찾을 수 없음"
+    policy_check, refs = "규칙 기반 처리안입니다. 상담원이 주문 상태와 정책을 확인해야 합니다.", []
+    query = _RULE_POLICY_QUERY.get(a.category)
+    if query and a.category == "취소·환불" and order and order.get("pre_shipment"):
+        query = "출고 전 주문 취소"
+    if query:
+        res, is_err = shop.execute_tool("search_policy", {"query": query, "category": a.category})
+        ids = _clause_ids(res, is_err)
+        calls.append({"round": len(calls) + 1, "name": "search_policy",
+                      "input": {"query": query, "category": a.category}, "is_error": is_err, "clause_ids": ids})
+        top = policy_search.clauses(ids[:1])
+        if top:
+            refs = [top[0]["clause_id"]]
+            policy_check += f" 참고 조항 {top[0]['ref']}({top[0]['title']}): {top[0]['body']}"
     name = f"{author} 고객님, " if author else "고객님, "
     reply = (f"{name}문의 주셔서 감사합니다.\n\n남겨 주신 내용을 확인하고 있으며, 확인 후 빠르게 안내드리겠습니다."
              if a.category != "칭찬" else f"{name}소중한 후기 감사합니다.\n\n앞으로도 만족하실 수 있도록 노력하겠습니다.")
     result = {
         "order_id": order["order_id"] if order else "",
         "order_summary": summary,
-        "policy_check": "규칙 기반 처리안입니다. 상담원이 주문 상태와 정책을 확인해야 합니다.",
+        "policy_check": policy_check,
+        "policy_refs": refs,
         "actions": _RULE_ACTIONS.get(a.category, _RULE_ACTIONS["기타"]),
         "needs_human_review": True,
         "customer_reply": reply,
@@ -405,5 +464,9 @@ def answer(kind: str, text: str, author: str, a: "Analysis") -> dict:
             (result, usage, calls), analyzer = _answer_rules(kind, author, a), "rules(fallback)"
     else:
         (result, usage, calls), analyzer = _answer_rules(kind, author, a), "rules"
+    warnings = verify_policy_refs(result, calls, a.category)
+    refs = [r for r in result.get("policy_refs") or []
+            if any(r in c.get("clause_ids", []) for c in calls)]
     return {"result": result, "tool_calls": calls, "usage": usage,
-            "ms": round((time.perf_counter() - t0) * 1000), "analyzer": analyzer}
+            "ms": round((time.perf_counter() - t0) * 1000), "analyzer": analyzer,
+            "warnings": warnings, "policy_clauses": policy_search.clauses(refs)}
