@@ -47,7 +47,7 @@ class Analysis(BaseModel):
     classification: dict = Field(default_factory=dict)  # {reason, category, confidence}
     extraction: dict = Field(default_factory=dict)      # 추출 단계 원본
     scoring: dict = Field(default_factory=dict)         # {money|time|emotion|risk: {score, reason}}
-    scoring_facts: dict = Field(default_factory=dict)   # 채점 v4: 모델이 고른 사실 (점수는 코드 규칙으로 계산)
+    scoring_facts: dict = Field(default_factory=dict)   # 채점 v4~: 모델이 고른 사실 (점수는 코드 규칙으로 계산)
     steps: list = Field(default_factory=list)           # [{name, ms, usage}]
 
     @property
@@ -173,7 +173,7 @@ def scoring_from_facts(f: dict, is_review: bool) -> dict:
 
 
 def score(channel: str, content: str, author: str, category: str, extraction: dict) -> tuple[dict, dict]:
-    """STEP 3. 루브릭 4항목 채점 ({money|time|emotion|risk: {score, reason}}, usage). 채점 v4: 사실 → 코드 규칙."""
+    """STEP 3. 루브릭 4항목 채점 ({money|time|emotion|risk: {score, reason}}, usage). 채점 v5: 사실 → 코드 규칙."""
     facts, usage = score_facts(channel, content, author, category, extraction)
     return scoring_from_facts(facts, channel == CHANNEL["review"]), usage
 
