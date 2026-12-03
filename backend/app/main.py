@@ -1,4 +1,5 @@
 import json
+import threading
 from contextlib import asynccontextmanager
 from typing import Literal, Optional
 
@@ -6,7 +7,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, model_validator
 
-from . import llm, priority
+from . import llm, policy_search, priority
 from .db import connect, init_db, row_to_item
 from .seed import seed_if_empty
 
@@ -15,6 +16,8 @@ from .seed import seed_if_empty
 async def lifespan(_: FastAPI):
     init_db()
     seed_if_empty()
+    # 정책 검색 모델(bge-m3·리랭커)을 백그라운드에서 미리 불러온다. 실패해도 서비스는 계속 뜬다.
+    threading.Thread(target=policy_search.warmup, daemon=True).start()
     yield
 
 

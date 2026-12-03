@@ -8,6 +8,7 @@ from datetime import date
 from typing import Optional
 
 from .db import connect
+from .prompts import CATEGORIES
 
 PRE_SHIP_STATUSES = ("결제완료", "상품준비중")
 
@@ -36,7 +37,25 @@ def find_orders(customer_name: str) -> list[dict]:
     return [dict(r) for r in rows]
 
 
-TOOLS = [
+SEARCH_POLICY_TOOL = {
+    "name": "search_policy",
+    "description": (
+        "커머스 이용정책에서 조항을 검색합니다. 취소·반품·교환·환불·불량·배송 지연·쿠폰·적립금처럼 "
+        "기간이나 조건 판단이 필요할 때 주문 조회 뒤에 호출합니다. 고객 문장을 그대로 넣지 말고 "
+        "'단순변심 반품 기간', '불량 반품 배송비'처럼 판단할 쟁점을 짧은 질의로 씁니다. 쟁점이 여럿이면 쟁점마다 따로 호출합니다. "
+        "관련 조항을 최대 3건 {clause_id, title, text, score}로 돌려주며, 관련 조항이 없으면 '관련 조항 없음'을 돌려줍니다."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "query": {"type": "string", "description": "검색 질의. 예: 단순변심 반품 기간"},
+            "category": {"type": "string", "enum": CATEGORIES, "description": "앞 단계 분류값 (선택)"},
+        },
+        "required": ["query"],
+    },
+}
+
+ORDER_TOOLS = [
     {
         "name": "get_order",
         "description": (
@@ -63,6 +82,13 @@ TOOLS = [
         },
     },
 ]
+TOOLS = ORDER_TOOLS + [SEARCH_POLICY_TOOL]
+
+
+def search_policy(query: str, category: Optional[str] = None) -> dict:
+    """정책 검색 도구의 실제 구현 (무거운 모델은 첫 호출 때 불러온다)."""
+    from .policy_search import search_policy as _search
+    return _search(query, category)
 
 
 def execute_tool(name: str, args: dict) -> tuple[str, bool]:
@@ -73,4 +99,15 @@ def execute_tool(name: str, args: dict) -> tuple[str, bool]:
     if name == "find_orders_by_customer":
         hits = find_orders(str(args.get("customer_name", "")))
         return (json.dumps(hits, ensure_ascii=False), False) if hits else ("일치하는 고객 주문이 없습니다.", True)
+    if name == "search_policy":
+        query = str(args.get("query", "")).strip()
+        if not query:
+            return "검색 질의(query)가 비어 있습니다.", True
+        try:
+            r = search_policy(query, args.get("category") or None)
+        except Exception as e:  # 색인·의존성 문제로 검색 자체가 안 될 때
+            return f"정책 검색을 사용할 수 없습니다: {type(e).__name__}", True
+        if not r["results"]:
+            return r["message"], False  # 관련 조항 없음은 오류가 아니다
+        return json.dumps(r["results"], ensure_ascii=False), False
     return f"알 수 없는 도구입니다: {name}", True

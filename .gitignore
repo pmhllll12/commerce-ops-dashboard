@@ -21,3 +21,6 @@ backend/*.db
 
 # 평가 실행 결과 (실행마다 생성됨)
 eval/results/
+
+# 정책 청크 (policy_index.py가 생성)
+backend/policy/policy_chunks*.jsonl
