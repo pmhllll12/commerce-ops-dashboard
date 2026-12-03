@@ -83,7 +83,7 @@ LLM 단계는 모두 `claude-haiku-5-5`를 쓰고, 출력은 JSON 스키마로 �
 
 - **분류** (`CLASSIFY_PROMPT`, v6): 배송, 취소·환불, 교환·반품, 불량·파손, 결제·쿠폰, 상품문의, 칭찬, 기타 중 하나와 근거(`reason`), 확신도(`confidence`). 근거를 먼저 쓰게 하고, 헷갈리는 경우의 판정 규칙을 넣었습니다.
 - **추출** (`EXTRACT_PROMPT`): 주문번호(본문 정규식 우선), 상품, 요청 조치, 감정, 이탈 신호, 부족한 정보, 한 줄 요약
-- **루브릭 채점** (채점 v4, `SCORING_FACTS_PROMPT`): money(금전 피해)·time(시간 민감도)·emotion(감정·이탈)·risk(안전·평판) 각 0~3점과 근거
+- **루브릭 채점** (채점 v5, `SCORING_FACTS_PROMPT`): money(금전 피해)·time(시간 민감도)·emotion(감정·이탈)·risk(안전·평판) 각 0~3점과 근거
   - 모델은 점수를 매기지 않고 **사실만 고릅니다**. 예: 돈이 걸린 정도(`money_case`), 처리 기한(`deadline`), 안전 문제, 위생 문제, 재문의, 이탈·법적 조치 언급 등.
   - 점수는 코드 규칙(`llm.scoring_from_facts`)이 계산합니다. 항목마다 해당하는 사실의 점수 후보 중 최댓값을 쓰고, 근거(`reason`)에는 그 점수를 정한 사실만 적습니다.
   - 모델이 고른 사실은 `extracted.scoring_facts`에 남습니다. 점수 규칙은 `eval/data/score_label_guide.md`의 라벨 기준을 코드로 옮긴 것입니다.
@@ -179,10 +179,15 @@ API 키가 없거나 LLM 호출이 실패·거절되면 규칙 기반 분석기�
 |---|---|---|
 | v3 (B1, 점수 직접 채점) | 59.0% / — | 66.0% / 0.41 |
 | B5 (규칙 보강) | 68.0% / — | 74.0% / 0.29 |
-| **v4 (B9b, 사실 → 코드 규칙, 현재 서비스)** | **77.3% / 0.32** | **77.3% / 0.32** |
+| v4 (B9b, 사실 → 코드 규칙) | 77.8% / 0.31 | 77.3% / 0.32 |
+| **v5 (B10, v4 + time 사실 정의 보강, 현재 서비스)** | **84.5% / 0.22** | **79.3% / 0.29** |
 
-- 기법 실험은 B0~B9b(`eval/score_variants.py`)입니다. 최소·구조화 루브릭, 근거 먼저, 분석 단계, few-shot, 규칙 보강, effort, 중앙값 3회, 항목별 분리 호출, 사실 추출 → 코드 규칙을 비교했습니다.
-- v4는 eval과 holdout 점수가 같아 과적합 징후가 없습니다. 서비스 경로(3단계 모두 새로 호출) eval 1회는 77.5% / 0.32였습니다.
+- 기법 실험은 B0~B10(`eval/score_variants.py`)입니다. 최소·구조화 루브릭, 근거 먼저, 분석 단계, few-shot, 규칙 보강, effort, 중앙값 3회, 항목별 분리 호출, 사실 추출 → 코드 규칙을 비교했습니다.
+- v4에서 가장 약했던 time 항목은 v5에서 eval 90.0% → 97.2%, holdout 87.0% → 89.7%로 올랐습니다. 처리 기한(`deadline`) 정의에 분실·미수령, 배송 정체, 내일 만료, 고객의 오늘 일정 등을 추가하고, 소액 차액·제휴 제안은 낮은 기한으로 정리했습니다.
+- v5는 eval에서 6.7%p, holdout에서 2.0%p 올라 일부는 eval에만 맞춰졌습니다. 그래도 holdout 3회 모두 v4보다 같거나 높았고 다른 항목은 떨어지지 않았습니다.
+- holdout_v2는 v4·v5 두 번의 선택에 쓰였습니다. 채점을 다시 튜닝한다면 새 holdout을 먼저 만들어야 합니다.
+- 서비스 경로(3단계 모두 새로 호출) eval 1회는 84.0% / 0.23이었습니다.
+- 위 수치는 eval 라벨 S175(time 1→2)를 수정한 뒤 다시 채점한 값입니다.
 - 3단계 채점은 1건 약 5초(동시 6건 기준)입니다.
 
 **정책 검색** (최종 정답률: 정답 조항이 1위로 나오거나, 관련 조항이 없는 문항에서 "관련 조항 없음"을 낸 비율)
@@ -217,14 +222,14 @@ backend\.venv\Scripts\python eval\score_eval.py --data eval/data/commerce_score_
 
 # 전체 실행 (데이터만 바꿔 holdout도 같은 방식, 3회 반복)
 backend\.venv\Scripts\python eval\cls_eval.py   --data eval/data/commerce_cls_eval_v3.jsonl   --version v6 --note "변경 내용 메모"
-backend\.venv\Scripts\python eval\score_eval.py --data eval/data/commerce_score_eval_v2.jsonl --version v4 --note "변경 내용 메모"
+backend\.venv\Scripts\python eval\score_eval.py --data eval/data/commerce_score_eval_v2.jsonl --version v5 --note "변경 내용 메모"
 
 # 기법 실험 변형
 backend\.venv\Scripts\python eval\cls_eval.py   --variant A8  --data eval/data/commerce_cls_eval_v3.jsonl   --version A8  --note "..."
-backend\.venv\Scripts\python eval\score_eval.py --variant B9b --data eval/data/commerce_score_eval_v2.jsonl --version B9b --note "..."
+backend\.venv\Scripts\python eval\score_eval.py --variant B10 --data eval/data/commerce_score_eval_v2.jsonl --version B10 --note "..."
 
 # API 크레딧 대신 Claude Code 헤드리스(구독 플랜)로 실행 (analyzer가 llm-cli로 기록됨)
-backend\.venv\Scripts\python eval\score_eval.py --transport cli --data eval/data/commerce_score_eval_v2.jsonl --version v4-cli --note "..."
+backend\.venv\Scripts\python eval\score_eval.py --transport cli --data eval/data/commerce_score_eval_v2.jsonl --version v5-cli --note "..."
 
 # API 키 없이 규칙 기반 대체 분석기 평가
 backend\.venv\Scripts\python eval\cls_eval.py --analyzer rules
