@@ -107,12 +107,18 @@ def rate(xs) -> str:
 def main():
     ap = argparse.ArgumentParser()
     add_common_args(ap, "eval/data/commerce_extract_eval.jsonl")
+    ap.add_argument("--variant", help="eval/extract_variants.py 의 변형 이름 (예: X1). 생략하면 서비스 extract()")
     a = ap.parse_args()
     check_analyzer(a.analyzer, a.transport)
     items = load_jsonl(a.data)[: a.limit] if a.limit else load_jsonl(a.data)
+    if a.variant:
+        import extract_variants
+        predict = extract_variants.make_predict(a.variant)
+    else:
+        predict = make_predict(a.analyzer)
 
     t0 = time.perf_counter()
-    results = run_parallel(items, make_predict(a.analyzer), a.workers)
+    results = run_parallel(items, predict, a.workers)
     for r in results:
         r["j"] = judge(r, r["pred"]) if r["pred"] else None
     ok_rows = [r for r in results if r["j"]]
