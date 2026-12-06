@@ -1,10 +1,17 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Login from "./Login.jsx";
 
+// 로그인이 풀리면(401) 화면 전체를 로그인 화면으로 돌린다.
+const AUTH_LOST = "auth-lost";
 const api = async (path, opts) => {
   const res = await fetch(`/api${path}`, {
     headers: { "Content-Type": "application/json" },
     ...opts,
   });
+  if (res.status === 401) {
+    window.dispatchEvent(new Event(AUTH_LOST));
+    throw new Error("로그인이 필요합니다.");
+  }
   if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
   return res.json();
 };
@@ -151,12 +158,13 @@ function AnswerPanel({ item, onChanged }) {
   );
 }
 
-function Detail({ item, onChanged }) {
+function Detail({ item, onChanged, onBack }) {
   if (!item) return <div className="panel muted">항목을 선택하세요.</div>;
   const ex = item.extracted || {};
   const act = async (fn) => { await fn(); onChanged(); };
   return (
-    <div className="panel">
+    <div className="panel detail">
+      {onBack && <button className="ghost back" onClick={onBack}>← 목록으로</button>}
       <h3>#{item.id} {KIND[item.kind]} · {item.customer}</h3>
       <p className="text">{item.text}</p>
       {item.analyzed ? (<>
@@ -201,14 +209,15 @@ function Detail({ item, onChanged }) {
   );
 }
 
-function OrderLookup() {
-  const [q, setQ] = useState("");
+function OrderLookup({ initial = "" }) {
+  const [q, setQ] = useState(initial);
   const [res, setRes] = useState(null);
-  const search = async (e) => {
-    e.preventDefault();
-    try { setRes(await api(`/orders/${encodeURIComponent(q.trim())}`)); }
+  const lookup = async (id) => {
+    try { setRes(await api(`/orders/${encodeURIComponent(id.trim())}`)); }
     catch { setRes({ error: "주문을 찾을 수 없습니다." }); }
   };
+  const search = (e) => { e.preventDefault(); lookup(q); };
+  useEffect(() => { if (initial) { setQ(initial); lookup(initial); } }, [initial]);
   return (
     <form className="panel" onSubmit={search}>
       <h3>주문 조회</h3>
@@ -224,13 +233,155 @@ function OrderLookup() {
   );
 }
 
+function ItemTable({ items, selId, onSelect }) {
+  if (!items.length) return <p className="muted empty">조건에 맞는 문의·리뷰가 없습니다.</p>;
+  return (
+    <table>
+      <thead><tr><th>등급</th><th>유형</th><th>분류</th><th>감정</th><th>고객</th><th>요약</th><th>상태</th></tr></thead>
+      <tbody>
+        {items.map((i) => (
+          <tr key={i.id} className={i.id === selId ? "sel" : ""} onClick={() => onSelect(i.id)}>
+            <td><Badge level={i.priority_level} /> <small className="muted">{i.priority_score ?? ""}</small></td>
+            <td>{KIND[i.kind]}</td>
+            <td>{i.category || "미분석"}{i.review_needed && <span className="flag" title="분류 확신도가 높지 않아 상담원 확인 필요">확인</span>}</td>
+            <td>{i.sentiment ? SENT[i.sentiment] : "-"}</td>
+            <td>{i.customer}</td>
+            <td className="sum">{i.summary || i.text.slice(0, 40)}</td>
+            <td>{STATUS[i.status]}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function OrderList({ onPick }) {
+  const [orders, setOrders] = useState(null);
+  useEffect(() => { api("/orders").then(setOrders).catch(() => setOrders([])); }, []);
+  if (!orders) return <p className="muted">불러오는 중…</p>;
+  return (
+    <table>
+      <thead><tr><th>주문번호</th><th>고객</th><th>상품</th><th>금액</th><th>상태</th><th>주문일</th></tr></thead>
+      <tbody>
+        {orders.map((o) => (
+          <tr key={o.order_id} onClick={() => onPick(o.order_id)}>
+            <td>{o.order_id}</td><td>{o.customer}</td><td className="sum">{o.product} × {o.quantity}</td>
+            <td>{o.total.toLocaleString()}원</td><td>{o.status}</td><td>{o.ordered_at}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+const TOOL_KO = {
+  get_order: "주문 조회", find_orders_by_customer: "고객 주문 찾기", search_policy: "정책 검색",
+  list_items: "문의 목록", get_item: "문의 상세", get_stats: "통계", create_answer_draft: "처리안 생성",
+};
+
+function AgentChat({ selected, onChanged }) {
+  const [msgs, setMsgs] = useState([
+    { role: "assistant", content: "안녕하세요! 주문 조회, 이용정책 확인, 문의 현황, 처리안 작성을 도와드립니다.", intro: true },
+  ]);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const logRef = useRef(null);
+
+  useEffect(() => { logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: "smooth" }); }, [msgs, busy]);
+
+  const send = async (content) => {
+    content = content.trim();
+    if (!content || busy) return;
+    const next = [...msgs, { role: "user", content }];
+    setMsgs(next); setText(""); setBusy(true);
+    try {
+      const history = next.filter((m) => !m.intro && !m.error).map(({ role, content }) => ({ role, content }));
+      const res = await api("/agent/chat", {
+        method: "POST", body: JSON.stringify({ messages: history, item_id: selected?.id ?? null }),
+      });
+      setMsgs((m) => [...m, { role: "assistant", content: res.reply, tools: res.tool_calls, analyzer: res.analyzer, ms: res.ms }]);
+      if (res.changed_item_ids?.length) onChanged();
+    } catch (e) {
+      setMsgs((m) => [...m, { role: "assistant", content: `답을 받지 못했습니다. ${e.message}`, error: true }]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const chips = selected
+    ? [`#${selected.id} 처리안 만들어줘`, "이 문의 주문 상태 알려줘", "이 문의에 맞는 정책 조항은?"]
+    : ["긴급 문의 알려줘", "ORD-10001 배송 어디쯤이야?", "단순변심 반품 기간은?"];
+
+  return (
+    <aside className="chat" aria-label="Agent 채팅">
+      <div className="chat-head">
+        <span className="ai">AI</span><b>Agent 채팅</b>
+        <button className="ghost clear" disabled={busy || msgs.length < 2}
+          onClick={() => setMsgs((m) => m.slice(0, 1))}>새 대화</button>
+      </div>
+      <div className="chat-log" ref={logRef} aria-live="polite">
+        {msgs.map((m, i) => (
+          <div key={i} className={`msg ${m.role === "user" ? "me" : "bot"} ${m.error ? "err" : ""}`}>
+            {m.content}
+            {m.tools?.length > 0 && (
+              <div className="tools">{m.tools.map((t) => `${TOOL_KO[t.name] || t.name}${t.is_error ? "(실패)" : ""}`).join(" → ")}</div>
+            )}
+            {m.analyzer && <div className="meta">{m.analyzer} · {(m.ms / 1000).toFixed(1)}초</div>}
+          </div>
+        ))}
+        {busy && <div className="msg bot typing"><span /><span /><span /></div>}
+      </div>
+      <div className="chips">
+        {chips.map((c) => <button key={c} className="ghost chip-btn" disabled={busy} onClick={() => send(c)}>{c}</button>)}
+      </div>
+      {selected && (
+        <div className="chat-context">보고 있는 문의: <b>#{selected.id}</b> {selected.customer} · {selected.category || "미분석"}</div>
+      )}
+      <form className="chat-form" onSubmit={(e) => { e.preventDefault(); send(text); }}>
+        <input placeholder="메시지를 입력하세요…" value={text} onChange={(e) => setText(e.target.value)}
+          aria-label="메시지" maxLength={2000} />
+        <button disabled={busy || !text.trim()} aria-label="보내기">↑</button>
+      </form>
+    </aside>
+  );
+}
+
+const MENU = [
+  { key: "dashboard", label: "대시보드" },
+  { key: "items", label: "문의·리뷰" },
+  { key: "new", label: "문의 등록" },
+  { key: "orders", label: "주문 조회" },
+];
+
 export default function App() {
+  const [user, setUser] = useState(undefined); // undefined: 확인 중, null: 로그인 안 함
+
+  useEffect(() => {
+    fetch("/api/auth/me").then(async (r) => setUser(r.ok ? await r.json() : null)).catch(() => setUser(null));
+    const lost = () => setUser(null);
+    window.addEventListener(AUTH_LOST, lost);
+    return () => window.removeEventListener(AUTH_LOST, lost);
+  }, []);
+
+  if (user === undefined) return <div className="boot muted">불러오는 중…</div>;
+  if (!user) return <Login onLogin={setUser} />;
+  return <Dashboard user={user} onLogout={async () => {
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    setUser(null);
+  }} />;
+}
+
+function Dashboard({ user, onLogout }) {
+  const [view, setView] = useState("dashboard");
   const [items, setItems] = useState([]);
   const [stats, setStats] = useState(null);
   const [health, setHealth] = useState(null);
   const [selId, setSelId] = useState(null);
   const [filter, setFilter] = useState({ kind: "", category: "", priority_level: "" });
+  const [query, setQuery] = useState("");
+  const [orderQuery, setOrderQuery] = useState("");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -247,19 +398,80 @@ export default function App() {
 
   useEffect(() => { load(); }, [load]);
 
-  const analyzeAll = async () => { await api("/analyze-pending", { method: "POST" }); load(); };
+  const analyzeAll = async () => {
+    setBusy(true);
+    try { await api("/analyze-pending", { method: "POST" }); await load(); }
+    catch (e) { alert(e.message); }
+    finally { setBusy(false); }
+  };
   const selected = items.find((i) => i.id === selId);
+  const openItem = (id) => { setSelId(id); setView("items"); };
+  const go = (key) => { setView(key); if (key === "items") setSelId(null); };
+
+  // 헤더 검색: 주문번호면 주문 조회, 아니면 문의 목록에서 고객·요약·본문 검색
+  const onSearch = (e) => {
+    e.preventDefault();
+    const q = query.trim();
+    if (/^ORD-\d+$/i.test(q)) { setOrderQuery(q.toUpperCase()); setView("orders"); }
+    else { setSelId(null); setView("items"); }
+  };
+  const q = view === "items" && !/^ORD-/i.test(query.trim()) ? query.trim().toLowerCase() : "";
+  const shown = q ? items.filter((i) => [i.customer, i.summary, i.text, i.order_id].some((v) => v?.toLowerCase().includes(q))) : items;
+  const urgent = items.filter((i) => ["P1", "P2"].includes(i.priority_level) && i.status !== "resolved").slice(0, 5);
+
+  const title = { dashboard: "대시보드", items: selected ? `문의·리뷰 #${selected.id}` : "문의·리뷰", new: "문의 등록", orders: "주문 조회" }[view];
+  const pendingBtn = stats?.pending_analysis > 0 && (
+    <button onClick={analyzeAll} disabled={busy}>{busy ? "분석 중…" : `미분석 ${stats.pending_analysis}건 분석`}</button>
+  );
 
   return (
-    <div className="app">
-      <header>
-        <h1>커머스 운영 대시보드</h1>
-        <button onClick={analyzeAll}>미분석 전체 분석</button>
+    <div className="shell">
+      <header className="top">
+        <div className="logo"><i />커머스 운영</div>
+        <form className="search" onSubmit={onSearch}>
+          <input type="search" placeholder="🔍  주문번호(ORD-10001) 또는 고객·내용 검색" value={query}
+            onChange={(e) => setQuery(e.target.value)} aria-label="검색" />
+        </form>
+        <div className="user">
+          <span className="analyzer">분석기: {health?.llm || "-"}</span>
+          <span className="uname">{user.name}</span>
+          <span className="avatar" title={user.email}>{user.name.slice(0, 1)}</span>
+          {user.auth !== false && <button className="logout" onClick={onLogout}>로그아웃</button>}
+        </div>
       </header>
-      {error && <div className="error">{error}</div>}
-      <Stats stats={stats} health={health} />
-      <div className="grid">
-        <section>
+
+      <nav className="side" aria-label="메뉴">
+        <div className="group">메뉴</div>
+        {MENU.map((m) => (
+          <a key={m.key} href="#" className={view === m.key ? "on" : ""}
+            onClick={(e) => { e.preventDefault(); go(m.key); }}>
+            {m.label}
+            {m.key === "items" && stats?.urgent > 0 && <span className="count">{stats.urgent}</span>}
+          </a>
+        ))}
+      </nav>
+
+      <main className="work">
+        <div className="work-head">
+          <div>
+            <h1>{title}</h1>
+            <div className="crumb">홈 › {MENU.find((m) => m.key === view)?.label}</div>
+          </div>
+          {(view === "dashboard" || view === "items") && pendingBtn}
+        </div>
+        {error && <div className="error">{error}</div>}
+
+        {view === "dashboard" && (<>
+          <Stats stats={stats} health={health} />
+          <div className="panel">
+            <h3>지금 처리할 긴급 문의 (P1·P2, 미해결)</h3>
+            {urgent.length ? <ItemTable items={urgent} onSelect={openItem} /> : <p className="muted">긴급 문의가 없습니다.</p>}
+          </div>
+        </>)}
+
+        {view === "items" && (selected ? (
+          <Detail item={selected} onChanged={load} onBack={() => setSelId(null)} />
+        ) : (<>
           <div className="row filters">
             <select value={filter.kind} onChange={(e) => setFilter({ ...filter, kind: e.target.value })}>
               <option value="">전체 유형</option><option value="inquiry">문의</option><option value="review">리뷰</option>
@@ -272,29 +484,21 @@ export default function App() {
               <option value="">전체 등급</option>
               {["P1", "P2", "P3", "P4"].map((l) => <option key={l}>{l}</option>)}
             </select>
+            {q && <span className="chip">검색: {query} <a href="#" onClick={(e) => { e.preventDefault(); setQuery(""); }}>✕</a></span>}
           </div>
-          <table>
-            <thead><tr><th>등급</th><th>유형</th><th>분류</th><th>감정</th><th>요약</th><th>상태</th></tr></thead>
-            <tbody>
-              {items.map((i) => (
-                <tr key={i.id} className={i.id === selId ? "sel" : ""} onClick={() => setSelId(i.id)}>
-                  <td><Badge level={i.priority_level} /> <small className="muted">{i.priority_score ?? ""}</small></td>
-                  <td>{KIND[i.kind]}</td>
-                  <td>{i.category || "미분석"}{i.review_needed && <span className="flag" title="분류 확신도가 높지 않아 상담원 확인 필요">확인</span>}</td>
-                  <td>{i.sentiment ? SENT[i.sentiment] : "-"}</td>
-                  <td className="sum">{i.summary || i.text.slice(0, 40)}</td>
-                  <td>{STATUS[i.status]}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-        <aside>
-          <Detail item={selected} onChanged={load} />
-          <NewItem onCreated={(id) => { setSelId(id); load(); }} />
-          <OrderLookup />
-        </aside>
-      </div>
+          <ItemTable items={shown} selId={selId} onSelect={setSelId} />
+        </>))}
+
+        {view === "new" && <div className="narrow"><NewItem onCreated={(id) => { openItem(id); load(); }} /></div>}
+
+        {view === "orders" && (<>
+          <OrderLookup initial={orderQuery} />
+          <h3 className="section">전체 주문</h3>
+          <OrderList onPick={(id) => setOrderQuery(id)} />
+        </>)}
+      </main>
+
+      <AgentChat selected={view === "items" ? selected : null} onChanged={load} />
     </div>
   );
 }

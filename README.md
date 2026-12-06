@@ -3,7 +3,8 @@
 고객 문의·리뷰를 자동으로 분류·추출·채점해 우선순위 순으로 보여주고, 필요하면 주문 조회와 이용정책 검색을 거쳐 처리안과 고객 답변 초안을 만드는 운영 도구입니다.
 
 - **백엔드**: FastAPI + SQLite (`backend/`)
-- **프론트엔드**: React + Vite (`frontend/`)
+- **프론트엔드**: React + Vite (`frontend/`). 헤더 / 좌측 메뉴 / 가운데 업무 영역 / 우측 Agent 채팅 화면
+- **로그인**: 상담원 계정으로 로그인해야 API를 쓸 수 있음 (`backend/app/auth.py`)
 - **분석기**: `ANTHROPIC_API_KEY`가 있으면 Claude Haiku 5.5(`claude-haiku-5-5`, 구조화 출력), 없으면 규칙 기반. LLM 호출이 실패하거나 거절되어도 규칙 기반으로 대체됩니다.
 - **정책 검색**: `backend/policy/commerce_policy.md`(제1~12조)를 항 단위로 나눠 bge-m3 하이브리드 검색 + bge-reranker-v2-m3 재정렬로 찾습니다. 모델을 불러오지 못하면 BM25만으로 검색합니다.
 
@@ -34,18 +35,43 @@ npm run dev      # http://localhost:5173 (/api 는 8000 포트로 프록시)
 npm run build    # frontend/dist 에 빌드
 ```
 
+- 8000 포트를 다른 프로그램이 쓰고 있으면 백엔드를 다른 포트로 띄우고 `API_TARGET`으로 알려줍니다.
+  예: `$env:API_TARGET='http://localhost:8011'; npm run dev`
+
+### 로그인
+
+- 처음 실행하면 계정이 하나도 없을 때만 **로컬 시험용 데모 계정**을 만듭니다(`backend/app/seed.py`의 `DEMO_USER`). 실제로 쓸 때는 데모 계정을 지우고 새 계정을 만드세요.
+- 계정 관리 (`backend` 폴더에서, 비밀번호는 입력창에서 받음):
+
+```powershell
+.venv\Scripts\python -m app.auth add-user me@example.com 홍길동
+.venv\Scripts\python -m app.auth list
+.venv\Scripts\python -m app.auth delete demo@example.com
+```
+
+- 비밀번호는 PBKDF2-SHA256(20만 회) + 솔트 해시로만 저장하고, 세션 토큰은 HttpOnly·SameSite=Lax 쿠키로만 주며 DB에는 토큰의 SHA-256만 저장합니다.
+- "로그인 상태 유지"는 30일, 아니면 브라우저 세션(서버 쪽 12시간). 같은 이메일로 5번 틀리면 5분 동안 잠깁니다.
+- `/api/health`, `/api/auth/login`을 뺀 모든 `/api/*`는 로그인하지 않으면 **401**을 돌려줍니다. 스크립트에서 API를 직접 부르려면 로그인 쿠키를 쓰거나 `COMMERCE_AUTH=off`로 끄세요(로컬 전용).
+
 ## 환경 변수
 
 | 이름 | 설명 | 기본값 |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | 설정하면 Claude로 분석 (`backend/.env` 또는 프로젝트 루트 `.env`에 써도 됨). 없으면 `CLAUDE_API_KEY`를 사용 | 없음 (규칙 기반) |
 | `COMMERCE_DB` | SQLite 파일 경로 | `backend/commerce.db` |
+| `COMMERCE_AUTH` | `off`면 로그인 없이 모든 API 사용 (로컬 개발용) | `on` |
+| `COMMERCE_SEED_DEMO_USER` | `0`이면 데모 계정을 만들지 않음 | `1` |
+| `COMMERCE_COOKIE_SECURE` | `1`이면 로그인 쿠키에 `Secure` (HTTPS로 배포할 때) | `0` |
+| `API_TARGET` (프론트엔드) | 개발 서버가 `/api`를 넘길 백엔드 주소 | `http://localhost:8000` |
 
 ## API
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
-| GET | `/api/health` | 상태 및 사용 중인 분석기 |
+| GET | `/api/health` | 상태 및 사용 중인 분석기 (로그인 불필요) |
+| POST | `/api/auth/login` | 로그인 `{email, password, remember}` → 로그인 쿠키 (로그인 불필요) |
+| POST | `/api/auth/logout` | 로그아웃 |
+| GET | `/api/auth/me` | 로그인한 상담원 `{email, name, auth}` |
 | GET | `/api/items` | 목록 (`kind`, `category`, `status`, `priority_level`, `sort=priority\|recent`) |
 | POST | `/api/items` | 문의/리뷰 등록 (`auto_analyze` 기본 true, `auto_answer` 기본 false) |
 | GET | `/api/items/{id}` | 단건 조회 (연결된 주문 포함) |
@@ -56,6 +82,7 @@ npm run build    # frontend/dist 에 빌드
 | GET | `/api/orders` | 주문 목록 (`customer` 필터) |
 | GET | `/api/orders/{order_id}` | 주문 조회 |
 | GET | `/api/stats` | 건수·분류·감정·확인 필요 통계 |
+| POST | `/api/agent/chat` | Agent 채팅 `{messages:[{role, content}], item_id?}` → `{reply, tool_calls, analyzer, usage, ms, changed_item_ids}` |
 
 - `auto_answer: true`로 등록하면 분석 직후 처리안·답변 초안까지 만듭니다(발송은 하지 않음). `auto_analyze`가 true일 때만 쓸 수 있습니다. 초안 생성이 실패해도 등록은 201로 응답하고 `answer_error`에 이유를 남깁니다.
 - 항목 응답의 `review_needed`는 분류 확신도가 "높음"이 아닌 분석 항목이면 true입니다. 분류 평가에서 확신도 "높음"은 거의 모두 정답이었고, 오답은 전부 "보통"·"낮음"이었습니다.
@@ -138,6 +165,22 @@ API 키가 없거나 LLM 호출이 실패·거절되면 규칙 기반 분석기�
 | 대체 | 임베딩·리랭커 로딩 실패 시 BM25만 사용(`method: bm25(fallback)`, 임계값 3.625) |
 
 `category` 인자는 호출 기록용으로만 받고 검색 질의에는 붙이지 않습니다(검색 평가에서 검증하지 않았기 때문).
+
+## Agent 채팅 (`backend/app/agent.py`)
+
+오른쪽 채팅 영역에서 상담원이 말로 물으면 `claude-haiku-5-5`가 도구를 골라 실행한 뒤 답합니다.
+
+| 도구 | 하는 일 |
+|---|---|
+| `get_order`, `find_orders_by_customer`, `search_policy` | 처리안 단계와 같은 도구 (`shop.py`) |
+| `list_items`, `get_item`, `get_stats` | 문의 목록(우선순위 순)·문의 상세·통계 조회 |
+| `create_answer_draft` | 처리안·답변 초안 생성 (`POST /api/items/{id}/answer`와 같은 동작, 고객에게 보내지 않음) |
+
+- 화면에서 보고 있는 문의 번호(`item_id`)를 `<context>`로 함께 보내므로 "이 문의"라고 물어도 됩니다.
+- 고객 메시지 발송·상태 변경 도구는 없습니다. 도구 결과와 `<context>` 안의 문장은 데이터로만 다루라는 제약이 system 프롬프트에 들어 있습니다.
+- 대화 기록은 브라우저에만 있고 매 요청에 최근 20개 메시지를 보냅니다. 도구 호출은 한 번에 최대 6라운드이며, 넘으면 규칙 기반으로 대체합니다.
+- API 키가 없거나 호출이 실패·거절되면 규칙 기반으로 답합니다(`analyzer`가 `rules` 또는 `rules(fallback)`): 주문번호 → 주문 조회, `#번호`·"이 문의" → 문의 상세(+연결 주문), "처리안" → 처리안 생성, "긴급" → 긴급 목록, 정책 단어 → 1순위 조항.
+- 처리안을 만들면 `changed_item_ids`로 알려주고, 화면이 해당 문의를 다시 불러옵니다.
 
 ## 평가
 
