@@ -1,4 +1,11 @@
+import os
+
 from .db import connect
+
+# 로컬 시험용 데모 상담원 계정. 계정이 하나도 없을 때만 만든다.
+# 실제로 쓸 때는 `python -m app.auth delete demo@example.com` 으로 지우고 새 계정을 만든다.
+# COMMERCE_SEED_DEMO_USER=0 이면 만들지 않는다.
+DEMO_USER = ("demo@example.com", "데모 상담원", "demo-commerce-2026")
 
 ORDERS = [
     ("ORD-10001", "김민수", "무선 이어폰 X1", 1, 89000, "배송중", "CJ-5521001", "2026-11-18"),
@@ -27,3 +34,7 @@ def seed_if_empty() -> None:
             conn.executemany("INSERT INTO orders VALUES (?,?,?,?,?,?,?,?)", ORDERS)
         if conn.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 0:
             conn.executemany("INSERT INTO items (kind, customer, text) VALUES (?,?,?)", ITEMS)
+        if (os.getenv("COMMERCE_SEED_DEMO_USER", "1") != "0"
+                and conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0):
+            from .auth import create_user
+            create_user(conn, *DEMO_USER)
