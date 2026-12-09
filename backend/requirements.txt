@@ -5,6 +5,8 @@ pydantic>=2.7
 python-dotenv
 # 조회 도구 MCP 서버·클라이언트 (mcp 2.x API: mcp.server.mcpserver.MCPServer)
 mcp==2.3.0
+# MCP 서버의 웹 검색 도구 (TAVILY_API_KEY가 있을 때만 사용)
+tavily-python
 # 정책 검색 (CPU torch는 https://download.pytorch.org/whl/cpu 에서 설치)
 torch==2.15.0
 sentence-transformers==6.3.0
