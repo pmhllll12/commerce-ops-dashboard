@@ -7,6 +7,8 @@
 - **로그인**: 상담원 계정으로 로그인해야 API를 쓸 수 있음 (`backend/app/auth.py`)
 - **분석기**: `ANTHROPIC_API_KEY`가 있으면 Claude Haiku 5.5(`claude-haiku-5-5`, 구조화 출력), 없으면 규칙 기반. LLM 호출이 실패하거나 거절되어도 규칙 기반으로 대체됩니다.
 - **정책 검색**: `backend/policy/commerce_policy.md`(제1~12조)를 항 단위로 나눠 bge-m3 하이브리드 검색 + bge-reranker-v2-m3 재정렬로 찾습니다. 모델을 불러오지 못하면 BM25만으로 검색합니다.
+- **MCP 서버**: Agent 채팅의 조회 도구 6개를 읽기 전용 MCP 서버로 제공 (`backend/app/mcp_server.py`, 선택)
+- **설계 문서**: AS-IS 상담 프로세스와 Agent 기반 전환(TO-BE) 설계는 [docs/agent_transition_design.md](docs/agent_transition_design.md)
 
 ## 실행 방법
 
@@ -25,6 +27,15 @@ python -m venv .venv
 - 서버가 시작되면 백그라운드에서 정책 검색 모델(bge-m3, bge-reranker-v2-m3)을 미리 불러옵니다. 첫 실행에는 모델 다운로드 시간이 걸립니다.
 - 정책 청크(`backend/policy/policy_chunks.jsonl`)가 없으면 처음 검색할 때 자동으로 만듭니다. 직접 다시 만들려면 `cd backend; .venv\Scripts\python -m app.policy_index`를 실행합니다.
 - kiwipiepy(형태소 분석)를 불러오지 못하면(예: Windows 애플리케이션 제어가 DLL 차단) BM25 토크나이저가 글자 2-gram으로 자동 대체됩니다.
+
+### MCP 서버 (포트 8765, 선택)
+
+```powershell
+cd backend
+.venv\Scripts\python -m app.mcp_server            # http://127.0.0.1:8765/mcp (--port 로 변경)
+```
+
+- Agent 채팅의 조회 도구 6개를 별도 프로세스로 제공합니다. 띄우지 않아도 백엔드는 같은 도구를 로컬에서 실행하므로 동작에는 차이가 없습니다. 자세한 내용은 [MCP 서버](#mcp-서버-backendappmcp_serverpy)를 참고하세요.
 
 ### 프론트엔드 (포트 5173)
 
@@ -61,6 +72,7 @@ npm run build    # frontend/dist 에 빌드
 | `COMMERCE_DB` | SQLite 파일 경로 | `backend/commerce.db` |
 | `COMMERCE_AUTH` | `off`면 로그인 없이 모든 API 사용 (로컬 개발용) | `on` |
 | `COMMERCE_SEED_DEMO_USER` | `0`이면 데모 계정을 만들지 않음 | `1` |
+| `COMMERCE_MCP_URL` | Agent 채팅이 조회 도구를 부를 MCP 서버 주소. `off`면 로컬 도구만 사용 | `http://127.0.0.1:8765/mcp` |
 | `COMMERCE_COOKIE_SECURE` | `1`이면 로그인 쿠키에 `Secure` (HTTPS로 배포할 때) | `0` |
 | `API_TARGET` (프론트엔드) | 개발 서버가 `/api`를 넘길 백엔드 주소 | `http://localhost:8000` |
 
@@ -181,6 +193,22 @@ API 키가 없거나 LLM 호출이 실패·거절되면 규칙 기반 분석기�
 - 대화 기록은 브라우저에만 있고 매 요청에 최근 20개 메시지를 보냅니다. 도구 호출은 한 번에 최대 6라운드이며, 넘으면 규칙 기반으로 대체합니다.
 - API 키가 없거나 호출이 실패·거절되면 규칙 기반으로 답합니다(`analyzer`가 `rules` 또는 `rules(fallback)`): 주문번호 → 주문 조회, `#번호`·"이 문의" → 문의 상세(+연결 주문), "처리안" → 처리안 생성, "긴급" → 긴급 목록, 정책 단어 → 1순위 조항.
 - 처리안을 만들면 `changed_item_ids`로 알려주고, 화면이 해당 문의를 다시 불러옵니다.
+- 조회 도구는 MCP 서버가 켜져 있으면 MCP로, 아니면 로컬에서 실행합니다. 응답의 `tool_source`(호출마다 `tool_calls[].tool_source`)가 `mcp`, `local`, `local(fallback)` 중 하나로 알려줍니다.
+
+## MCP 서버 (`backend/app/mcp_server.py`)
+
+Agent 채팅의 조회 도구를 [MCP](https://modelcontextprotocol.io) 서버(Streamable HTTP)로 엽니다. 백엔드는 `mcp_client.py`로 이 서버를 부르고, Claude Desktop 같은 다른 MCP 클라이언트도 같은 도구를 쓸 수 있습니다.
+
+| 도구 | 비고 |
+|---|---|
+| `get_order`, `find_orders_by_customer`, `search_policy`, `list_items`, `get_item`, `get_stats` | 모두 읽기 전용 (`readOnlyHint: true`, `destructiveHint: false`) |
+
+- 도구 결과는 백엔드의 로컬 실행(`agent.run_read_tool`)과 같은 코드를 써서 문자 하나까지 같습니다. 찾지 못함 같은 실패는 MCP 오류 결과(`isError`)로 돌려줍니다.
+- 처리안 생성(`create_answer_draft`)은 DB에 저장하고 API 비용이 들어 MCP로 열지 않고 백엔드 안에서만 실행합니다. 발송·상태 변경 도구는 어디에도 없습니다.
+- 고객 개인정보가 있어 `127.0.0.1`에만 띄웁니다. 아직 인증이 없으므로 외부에 열지 마세요.
+- MCP 서버는 서비스 DB(`COMMERCE_DB`)를 직접 읽습니다. 채팅 평가(`eval/chat_eval.py`)는 별도 DB를 쓰므로 `COMMERCE_MCP_URL=off`로 로컬 도구만 씁니다.
+- **대체**: 서버가 꺼져 있거나 연결이 실패하면 로컬 도구로 실행하고(`tool_source: local(fallback)`), 이후 30초 동안은 연결을 다시 시도하지 않습니다.
+- 정책 검색 모델(bge-m3, 리랭커)을 서버 프로세스가 따로 불러오므로 메모리를 백엔드만큼 더 씁니다. 첫 검색은 모델 로딩 때문에 느립니다(이후 약 1~3초).
 
 ## 평가
 
@@ -319,6 +347,7 @@ backend\.venv\Scripts\python eval\answer_eval.py --variant A1 --runs 3 --judge -
 
 ```
 backend/app/     main.py(API) · llm.py(3단계 분석·처리안·인용 검증) · prompts.py(프롬프트/스키마) · priority.py(우선순위)
+                 agent.py(Agent 채팅) · mcp_server.py · mcp_client.py(조회 도구 MCP 서버·클라이언트)
                  shop.py(주문·정책 도구) · policy_index.py(정책 청킹) · policy_search.py(정책 검색) · db.py(스키마) · seed.py(샘플 데이터)
 backend/policy/  commerce_policy.md(이용정책 원문) · policy_chunks.jsonl(청크, 자동 생성)
 eval/            cls_eval.py · cls_variants.py · score_eval.py · score_variants.py · policy_retrieval_eval.py

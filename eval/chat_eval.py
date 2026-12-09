@@ -38,6 +38,7 @@ EVAL_DB = RESULTS / "chat_eval.db"
 FIXTURE = ROOT / "eval" / "data" / "chat_fixture.json"
 RESULTS.mkdir(parents=True, exist_ok=True)
 os.environ["COMMERCE_DB"] = str(EVAL_DB)  # app.db 를 import 하기 전에 지정 (서비스 DB와 분리)
+os.environ["COMMERCE_MCP_URL"] = "off"    # MCP 서버는 서비스 DB를 보므로 평가에서는 로컬 도구만 쓴다
 sys.path.insert(0, str(ROOT / "eval"))
 
 from common import load_jsonl, run_parallel, USAGE_KEYS, add_usage  # noqa: E402
