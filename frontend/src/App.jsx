@@ -299,7 +299,7 @@ function AgentChat({ selected, onChanged }) {
       const res = await api("/agent/chat", {
         method: "POST", body: JSON.stringify({ messages: history, item_id: selected?.id ?? null }),
       });
-      setMsgs((m) => [...m, { role: "assistant", content: res.reply, tools: res.tool_calls, analyzer: res.analyzer, ms: res.ms }]);
+      setMsgs((m) => [...m, { role: "assistant", content: res.reply, tools: res.tool_calls, analyzer: res.analyzer, toolSource: res.tool_source, ms: res.ms }]);
       if (res.changed_item_ids?.length) onChanged();
     } catch (e) {
       setMsgs((m) => [...m, { role: "assistant", content: `답을 받지 못했습니다. ${e.message}`, error: true }]);
@@ -326,7 +326,7 @@ function AgentChat({ selected, onChanged }) {
             {m.tools?.length > 0 && (
               <div className="tools">{m.tools.map((t) => `${TOOL_KO[t.name] || t.name}${t.is_error ? "(실패)" : ""}`).join(" → ")}</div>
             )}
-            {m.analyzer && <div className="meta">{m.analyzer} · {(m.ms / 1000).toFixed(1)}초</div>}
+            {m.analyzer && <div className="meta">{m.analyzer}{m.toolSource ? ` · 도구: ${m.toolSource}` : ""} · {(m.ms / 1000).toFixed(1)}초</div>}
           </div>
         ))}
         {busy && <div className="msg bot typing"><span /><span /><span /></div>}

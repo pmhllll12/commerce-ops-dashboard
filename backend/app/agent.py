@@ -82,6 +82,10 @@ EXTRA_TOOLS = [
     },
 ]
 TOOLS = shop.TOOLS + EXTRA_TOOLS
+TOOL_DESC = {t["name"]: t["description"] for t in TOOLS}
+# 조회만 하는 도구. MCP 서버(mcp_server.py)가 켜져 있으면 그쪽으로 부르고, 아니면 로컬에서 실행한다.
+# 처리안 생성(create_answer_draft)은 DB 저장·비용이 있어 MCP로 열지 않고 백엔드 안에서만 실행한다.
+READ_TOOLS = ("get_order", "find_orders_by_customer", "search_policy", "list_items", "get_item", "get_stats")
 STATUS_KO = {"open": "접수", "in_progress": "처리중", "resolved": "완료"}
 
 
@@ -142,8 +146,8 @@ def _dump(v) -> str:
     return s if len(s) <= MAX_TOOL_RESULT else s[:MAX_TOOL_RESULT] + " …(잘림)"
 
 
-def execute(name: str, args: dict, answer_fn: Callable[[int], dict], changed: set) -> tuple[str, bool]:
-    """(tool_result 문자열, is_error)"""
+def run_read_tool(name: str, args: dict) -> tuple[str, bool]:
+    """조회 도구의 실제 구현 (로컬 실행과 MCP 서버가 함께 쓴다). (tool_result 문자열, is_error)"""
     try:
         if name in ("get_order", "find_orders_by_customer", "search_policy"):
             return shop.execute_tool(name, args)
@@ -155,6 +159,29 @@ def execute(name: str, args: dict, answer_fn: Callable[[int], dict], changed: se
             return (_dump(it), False) if it else (f"{args.get('item_id')}번 문의를 찾을 수 없습니다.", True)
         if name == "get_stats":
             return _dump(get_stats()), False
+    except Exception as e:
+        return f"실행하지 못했습니다: {type(e).__name__}: {e}", True
+    return f"알 수 없는 도구입니다: {name}", True
+
+
+def _read_tool(name: str, args: dict) -> tuple[str, bool, str]:
+    """조회 도구를 MCP 서버로 먼저 부르고, 서버를 못 쓰면 로컬로 대체한다. (결과, is_error, tool_source)"""
+    from . import mcp_client
+    if mcp_client.enabled():
+        try:
+            text, is_error = mcp_client.call_tool(name, args)
+            return text, is_error, "mcp"
+        except mcp_client.MCPUnavailable as exc:
+            print(f"[agent] MCP 사용 불가, 로컬 도구로 대체: {exc}")
+            return (*run_read_tool(name, args), "local(fallback)")
+    return (*run_read_tool(name, args), "local")
+
+
+def execute(name: str, args: dict, answer_fn: Callable[[int], dict], changed: set) -> tuple[str, bool, str]:
+    """(tool_result 문자열, is_error, tool_source: mcp | local | local(fallback))"""
+    if name in READ_TOOLS:
+        return _read_tool(name, args)
+    try:
         if name == "create_answer_draft":
             item_id = int(args.get("item_id", 0))
             item = answer_fn(item_id)
@@ -165,11 +192,11 @@ def execute(name: str, args: dict, answer_fn: Callable[[int], dict], changed: se
                           "actions": r.get("actions"), "needs_human_review": r.get("needs_human_review"),
                           "customer_reply": r.get("customer_reply"),
                           "policy_refs": [c["clause_id"] for c in a.get("policy_clauses") or []],
-                          "warnings": a.get("warnings")}), False
+                          "warnings": a.get("warnings")}), False, "local"
     except Exception as e:  # HTTPException(404/409) 등은 모델이 읽을 수 있는 오류 문장으로
         detail = getattr(e, "detail", None) or f"{type(e).__name__}: {e}"
-        return f"실행하지 못했습니다: {detail}", True
-    return f"알 수 없는 도구입니다: {name}", True
+        return f"실행하지 못했습니다: {detail}", True, "local"
+    return f"알 수 없는 도구입니다: {name}", True, "local"
 
 
 # ---------------------------------------------------------------- Claude
@@ -200,8 +227,9 @@ def _chat_claude(history: list[dict], context: str, answer_fn, changed: set):
         for b in resp.content:
             if b.type != "tool_use":
                 continue
-            result, is_error = execute(b.name, b.input, answer_fn, changed)
-            calls.append({"round": round_no, "name": b.name, "input": b.input, "is_error": is_error})
+            result, is_error, source = execute(b.name, b.input, answer_fn, changed)
+            calls.append({"round": round_no, "name": b.name, "input": b.input, "is_error": is_error,
+                          "tool_source": source})
             results.append({"type": "tool_result", "tool_use_id": b.id, "content": result, "is_error": is_error})
         msgs.append({"role": "user", "content": results})
     raise RuntimeError(f"도구 호출 횟수 한도({MAX_ROUNDS}회)를 넘었습니다.")
@@ -224,8 +252,8 @@ def _chat_rules(text: str, context_item_id: Optional[int], answer_fn, changed: s
     calls = []
 
     def call(name, args):
-        r, err = execute(name, args, answer_fn, changed)
-        calls.append({"round": 1, "name": name, "input": args, "is_error": err})
+        r, err, source = execute(name, args, answer_fn, changed)
+        calls.append({"round": 1, "name": name, "input": args, "is_error": err, "tool_source": source})
         return r, err
 
     m = llm.ORDER_ID_RE.search(text)
@@ -293,5 +321,7 @@ def chat(history: list[dict], context_item_id: Optional[int], user_name: str,
             (reply, calls), analyzer = _chat_rules(history[-1]["content"], context_item_id, answer_fn, changed), "rules(fallback)"
     else:
         (reply, calls), analyzer = _chat_rules(history[-1]["content"], context_item_id, answer_fn, changed), "rules"
-    return {"reply": reply, "tool_calls": calls, "analyzer": analyzer, "usage": usage,
+    sources = sorted({c["tool_source"] for c in calls if c["name"] in READ_TOOLS})
+    tool_source = sources[0] if len(sources) == 1 else ("+".join(sources) if sources else None)
+    return {"reply": reply, "tool_calls": calls, "analyzer": analyzer, "tool_source": tool_source, "usage": usage,
             "ms": round((time.perf_counter() - t0) * 1000), "changed_item_ids": sorted(changed)}
