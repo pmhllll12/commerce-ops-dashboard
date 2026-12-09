@@ -1,6 +1,7 @@
 """상담 조회 도구 MCP 서버 (Streamable HTTP, 읽기 전용).
 
 Agent 채팅(`agent.py`)이 쓰는 조회 도구 6개를 별도 프로세스로 제공한다.
+`TAVILY_API_KEY`가 있으면 웹 검색 도구(`web_search`, Tavily API를 감싼 것)를 하나 더 연다.
 Claude Desktop 같은 다른 MCP 클라이언트도 같은 도구를 쓸 수 있다.
 
 실행 (backend 폴더에서):
@@ -18,7 +19,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import ToolAnnotations
 
-from . import agent, policy_search
+from . import agent, policy_search, web_search
 from .prompts import CATEGORIES
 
 DEFAULT_PORT = 8765
@@ -72,12 +73,21 @@ def get_stats() -> str:
     return _run("get_stats", {})
 
 
+if web_search.available():  # 키가 없으면 도구 목록에 넣지 않는다 (없는 기능을 모델에 보여 주지 않게)
+    @server.tool(name="web_search", annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=True),
+                 description=agent.TOOL_DESC["web_search"])
+    def web_search_tool(query: str, max_results: int = 3) -> str:
+        return _run("web_search", {"query": query, "max_results": max_results})
+
+
 def main():
     ap = argparse.ArgumentParser(description="Commerce CS 조회 도구 MCP 서버")
     ap.add_argument("--port", type=int, default=DEFAULT_PORT)
     port = ap.parse_args().port
     threading.Thread(target=policy_search.warmup, daemon=True).start()  # 정책 검색 모델을 미리 불러온다
-    print(f"[mcp] commerce-cs MCP 서버: http://127.0.0.1:{port}/mcp (읽기 전용 도구 6개)")
+    n = 7 if web_search.available() else 6
+    print(f"[mcp] commerce-cs MCP 서버: http://127.0.0.1:{port}/mcp (읽기 전용 도구 {n}개"
+          f"{', web_search 포함' if n == 7 else ', TAVILY_API_KEY 없음: web_search 제외'})")
     server.run("streamable-http", host="127.0.0.1", port=port)
 
 

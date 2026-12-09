@@ -276,7 +276,7 @@ function OrderList({ onPick }) {
 
 const TOOL_KO = {
   get_order: "주문 조회", find_orders_by_customer: "고객 주문 찾기", search_policy: "정책 검색",
-  list_items: "문의 목록", get_item: "문의 상세", get_stats: "통계", create_answer_draft: "처리안 생성",
+  list_items: "문의 목록", get_item: "문의 상세", get_stats: "통계", create_answer_draft: "처리안 생성", web_search: "웹 검색",
 };
 
 function AgentChat({ selected, onChanged }) {
