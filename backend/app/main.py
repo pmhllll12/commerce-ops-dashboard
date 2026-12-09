@@ -3,11 +3,11 @@ import threading
 from contextlib import asynccontextmanager
 from typing import Literal, Optional
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, model_validator
 
-from . import llm, policy_search, priority
+from . import agent, auth, llm, policy_search, priority
 from .db import connect, init_db, row_to_item
 from .seed import seed_if_empty
 
@@ -22,7 +22,11 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="Commerce Ops API", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allow_methods=["*"], allow_headers=["*"])
+# 로그인 확인 → CORS 순서로 감싼다 (나중에 추가한 미들웨어가 바깥쪽). 401 응답에도 CORS 헤더가 붙게 CORS를 바깥에 둔다.
+app.middleware("http")(auth.require_login)
+app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allow_credentials=True,
+                   allow_methods=["*"], allow_headers=["*"])
+app.include_router(auth.router)
 
 
 class ItemIn(BaseModel):
@@ -176,6 +180,33 @@ def answer_item(item_id: int):
     """주문 조회(function calling) + 처리안·고객 답변 초안 생성. 분석된 항목만 가능."""
     with connect() as conn:
         return _answer_item(conn, item_id)
+
+
+class ChatMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=4000)
+
+
+class ChatIn(BaseModel):
+    messages: list[ChatMessage] = Field(min_length=1, max_length=40)
+    item_id: Optional[int] = None  # 상담원이 지금 보고 있는 문의
+
+    @model_validator(mode="after")
+    def _ends_with_user(self):
+        if self.messages[-1].role != "user":
+            raise ValueError("마지막 메시지는 user 여야 합니다.")
+        return self
+
+
+@app.post("/api/agent/chat")
+def agent_chat(body: ChatIn, request: Request):
+    """Agent 채팅: 도구(주문·정책·문의 조회, 처리안 생성)를 써서 상담원 질문에 답한다. 고객에게 보내지는 않음."""
+    def answer_fn(item_id: int) -> dict:
+        with connect() as conn:
+            return _answer_item(conn, item_id)
+
+    return agent.chat([m.model_dump() for m in body.messages], body.item_id,
+                      request.state.user["name"], answer_fn)
 
 
 @app.post("/api/analyze-pending")

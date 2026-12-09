@@ -3,6 +3,8 @@ uvicorn[standard]>=0.30
 anthropic
 pydantic>=2.7
 python-dotenv
+# 조회 도구 MCP 서버·클라이언트 (mcp 2.x API: mcp.server.mcpserver.MCPServer)
+mcp==2.3.0
 # 정책 검색 (CPU torch는 https://download.pytorch.org/whl/cpu 에서 설치)
 torch==2.15.0
 sentence-transformers==6.3.0
