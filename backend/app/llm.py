@@ -104,11 +104,45 @@ def classify(channel: str, content: str, author: str = "") -> tuple[dict, dict]:
 
 
 def extract(channel: str, content: str, author: str, category: str) -> tuple[dict, dict]:
-    """STEP 2. 주문번호는 본문 정규식 결과로 보정한다."""
+    """STEP 2 (v2 = 실험 X2o). 주문번호는 모델 값이 본문에 있으면 모델 값, 아니면 본문 정규식으로 보정하고,
+    빈 값 표기·missing_info를 코드로 정리한다."""
     data, usage = _json_call(EXTRACT_PROMPT, EXTRACT_SCHEMA,
                              f"{_ticket_text(channel, content, author)}\n사전 분류: {category}")
-    data["order_id"] = _pick_order_id(content, data.get("order_id")) or ""
-    return data, usage
+    data["order_id"] = pick_order_id_model_first(content, data.get("order_id"))
+    return postprocess_extraction(data, author), usage
+
+
+# 모델이 빈 값 대신 쓰는 표기 (structured outputs라도 문자열 필드에 들어올 수 있다)
+_EMPTY = {'""', "''", "“”", "‘’", "없음", "미기재", "알 수 없음", "null", "none", "n/a", "-"}
+_ORDER_ID_EXACT = re.compile(r"ORD-(\d{4,})$")
+
+
+def _clean_empty(v):
+    return "" if isinstance(v, str) and v.strip().lower() in _EMPTY else v
+
+
+def postprocess_extraction(d: dict, author: str) -> dict:
+    """추출 결과 후처리(코드): 빈 값 표기 정리, 이름·주문번호를 알면 주문번호·이름·연락처 요구 제거,
+    요청없음이면 missing_info 비움. d를 직접 고치고 돌려준다."""
+    for k in ("order_id", "customer_name", "phone_last4", "product", "detail"):
+        d[k] = _clean_empty(d.get(k, ""))
+    known = bool(d.get("order_id") or d.get("customer_name") or author)
+    items = []
+    for it in d.get("missing_info") or []:
+        if known and any(w in it for w in ("주문번호", "주문 번호", "이름", "연락처", "휴대폰", "전화")):
+            continue
+        items.append(it)
+    d["missing_info"] = [] if d.get("request") == "요청없음" else items
+    return d
+
+
+def pick_order_id_model_first(text: str, model_value: Optional[str]) -> str:
+    """모델 값이 ORD-숫자 형식이고 그 숫자가 본문에 실제로 있으면 모델 값(주문번호가 여럿일 때 고객이 고른 주문),
+    아니면 본문 정규식 → 모델 값 순서(_pick_order_id)."""
+    m = _ORDER_ID_EXACT.match((model_value or "").strip().upper())
+    if m and m.group(1) in re.sub(r"\D", " ", text).split():
+        return f"ORD-{m.group(1)}"
+    return _pick_order_id(text, model_value) or ""
 
 
 def score_facts(channel: str, content: str, author: str, category: str, extraction: dict) -> tuple[dict, dict]:
@@ -205,7 +239,7 @@ def _build(text: str, kind: str, cls: dict, ext: dict, sc: dict, steps: list,
         category=cls["category"],
         sentiment=SENTIMENT_MAP.get(detail, "neutral"),
         urgency=_urgency_from_total(sum(sc[k]["score"] for k in DIMS)),
-        order_id=_pick_order_id(text, ext.get("order_id")),
+        order_id=ext.get("order_id") or None,  # extract()·규칙 기반에서 이미 보정한 값 (다시 정규식 우선으로 덮지 않는다)
         product=ext.get("product") or None,
         requested_action=ext.get("request") or None,
         summary=ext.get("detail") or text.strip()[:60],

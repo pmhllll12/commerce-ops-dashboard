@@ -123,7 +123,9 @@ LLM 단계는 모두 `claude-haiku-5-5`를 쓰고, 출력은 JSON 스키마로 �
 단계별 소요 시간과 토큰 사용량은 항목의 `extracted.steps`에 기록됩니다.
 
 - **분류** (`CLASSIFY_PROMPT`, v6): 배송, 취소·환불, 교환·반품, 불량·파손, 결제·쿠폰, 상품문의, 칭찬, 기타 중 하나와 근거(`reason`), 확신도(`confidence`). 근거를 먼저 쓰게 하고, 헷갈리는 경우의 판정 규칙을 넣었습니다.
-- **추출** (`EXTRACT_PROMPT`): 주문번호(본문 정규식 우선), 상품, 요청 조치, 감정, 이탈 신호, 부족한 정보, 한 줄 요약
+- **추출** (`EXTRACT_PROMPT`, v2): 주문번호, 고객 이름, 휴대폰 뒤 4자리, 상품, 요청 조치, 감정, 이탈 신호, 부족한 정보, 한 줄 요약. 필드마다 라벨 기준에 맞춘 정의·빈 값 표기·금지 사항을 둔 구조화 프롬프트입니다.
+  - 주문번호(`llm.pick_order_id_model_first`): 모델이 고른 번호가 `ORD-숫자` 형식이고 본문에 실제로 있으면 그 번호(번호가 여럿일 때 고객이 처리를 원하는 주문), 아니면 본문 정규식으로 찾습니다.
+  - 코드 후처리(`llm.postprocess_extraction`): `"없음"`·`""` 같은 빈 값 표기를 비우고, 이름이나 주문번호를 알면 부족한 정보에서 주문번호·이름·연락처를 빼고, 요청이 없는 글은 부족한 정보를 비웁니다.
 - **루브릭 채점** (채점 v5, `SCORING_FACTS_PROMPT`): money(금전 피해)·time(시간 민감도)·emotion(감정·이탈)·risk(안전·평판) 각 0~3점과 근거
   - 모델은 점수를 매기지 않고 **사실만 고릅니다**. 예: 돈이 걸린 정도(`money_case`), 처리 기한(`deadline`), 안전 문제, 위생 문제, 재문의, 이탈·법적 조치 언급 등.
   - 점수는 코드 규칙(`llm.scoring_from_facts`)이 계산합니다. 항목마다 해당하는 사실의 점수 후보 중 최댓값을 쓰고, 근거(`reason`)에는 그 점수를 정한 사실만 적습니다.
@@ -223,6 +225,7 @@ Agent 채팅의 조회 도구를 [MCP](https://modelcontextprotocol.io) 서버(S
 |---|---|---|---|
 | 분류 | `commerce_cls_eval_v3.jsonl` 300 | `commerce_cls_holdout_v3.jsonl` 100 | — |
 | 루브릭 채점 | `commerce_score_eval_v2.jsonl` 200 | `commerce_score_holdout_v2.jsonl` 100 | `score_label_guide.md` |
+| 정보 추출 | `commerce_extract_eval.jsonl` 200 | `commerce_extract_holdout.jsonl` 100 | `extract_label_guide.md` |
 | 정책 검색 | `policy_retrieval_eval.jsonl` 100 | `policy_retrieval_holdout.jsonl` 40 | — |
 | 처리안 | `commerce_answer_eval.jsonl` 100 | `commerce_answer_holdout.jsonl` 40 | `answer_label_guide.md` |
 
@@ -266,6 +269,25 @@ Agent 채팅의 조회 도구를 [MCP](https://modelcontextprotocol.io) 서버(S
 - 위 수치는 eval 라벨 S175(time 1→2)를 수정한 뒤 다시 채점한 값입니다.
 - 3단계 채점은 1건 약 5초(동시 6건 기준)입니다.
 
+**정보 추출** (Claude Code 헤드리스 경로 `--transport cli`, 3회 평균. 분류는 정답으로 고정. all_exact = 주문번호·이름·연락처·상품·요청·감정·이탈·부족한 정보가 모두 맞은 비율)
+
+| 버전 | eval (200) all_exact | holdout (100) all_exact |
+|---|---|---|
+| v1 (이전 서비스) | 30.3% | 32.7% |
+| X1 (구조화 프롬프트) | 79.3% | — |
+| X2 (X1 + 코드 후처리) | 89.3% | — |
+| **v2 = X2o (X2 + 주문번호 보정, 현재 서비스)** | **90.7%** (88.0~92.5) | **94.3%** (94/94/95) |
+| X3 (X2o + 부족한 정보 항목 enum 제한) | 89.5% | — |
+| X4 (X3 + few-shot 경계 사례) | 89.2% | — |
+| X5 (X3 + 분석 먼저) | 88.2% (1건 약 6.0초, 40% 느림) | — |
+| X6 (X3 + effort medium) | 88.8% | — |
+
+- 기법 실험은 X0~X6(`eval/extract_variants.py`)입니다. 효과가 컸던 것은 구조화 프롬프트(+49.0%p)와 코드 후처리(+10.0%p)였고, enum 제한·few-shot·분석 먼저·effort medium은 효과가 없거나 조금 낮았습니다.
+- v1의 주된 오답은 빈 값을 `""` 문자로 쓰기, 작성자 이름이 있는데 부족한 정보에 "주문번호" 넣기, 감정 표현 없는 문제 신고를 부정으로 판단, 날짜 계산 창작이었습니다.
+- holdout(v1 → v2): 부족한 정보 완전 일치 41.0% → 95.3%, 연락처 80.0% → 100%, 인젝션 문항 25.0% → 100%, 어려운 문항 25.5% → 92.9%. holdout은 X2o 선택 후 점수만 확인했습니다.
+- X2o와 X2·X3의 eval 차이는 3회 반복 편차 안입니다.
+- 서비스 경로(`llm.extract`) eval 1회는 89.5%였습니다. 규칙 기반 대체는 27.0%입니다.
+
 **정책 검색** (최종 정답률: 정답 조항이 1위로 나오거나, 관련 조항이 없는 문항에서 "관련 조항 없음"을 낸 비율)
 
 | 구성 | dev (100) | holdout (40) | 검색 1건 |
@@ -285,6 +307,7 @@ Agent 채팅의 조회 도구를 [MCP](https://modelcontextprotocol.io) 서버(S
 |---|---|---|
 | 분류 | cls eval / holdout (72 / 35, 이전 정답셋) | 정확도 56.9% / 54.3% |
 | 채점 | score eval_v2 / holdout_v2 (200 / 100) | 4항목 전부 일치 14.0% / 15.0%, 합계 MAE 2.29 / 2.55 |
+| 정보 추출 | extract eval / holdout (200 / 100) | all_exact 27.0% / 27.0% |
 
 대체 분석기는 서비스가 멈추지 않게 하는 용도입니다. 키워드 기반이라 LLM 대비 품질이 크게 낮고 emotion을 특히 낮게 매깁니다(편향 약 -0.8). 이 상태의 우선순위는 참고용으로만 보세요.
 
@@ -306,6 +329,8 @@ backend\.venv\Scripts\python eval\score_eval.py --variant B10 --data eval/data/c
 
 # API 크레딧 대신 Claude Code 헤드리스(구독 플랜)로 실행 (analyzer가 llm-cli로 기록됨)
 backend\.venv\Scripts\python eval\score_eval.py --transport cli --data eval/data/commerce_score_eval_v2.jsonl --version v5-cli --note "..."
+backend\.venv\Scripts\python eval\extract_eval.py --transport cli --version v2-cli --note "..."            # 정보 추출 (서비스)
+backend\.venv\Scripts\python eval\extract_eval.py --transport cli --variant X2o --version X2o-cli --note "..." # 정보 추출 변형
 
 # API 키 없이 규칙 기반 대체 분석기 평가
 backend\.venv\Scripts\python eval\cls_eval.py --analyzer rules
@@ -357,6 +382,6 @@ backend/         check_mcp.py(MCP 연결 확인, LLM 없이)
                  shop.py(주문·정책 도구) · policy_index.py(정책 청킹) · policy_search.py(정책 검색) · db.py(스키마) · seed.py(샘플 데이터)
 backend/policy/  commerce_policy.md(이용정책 원문) · policy_chunks.jsonl(청크, 자동 생성)
 eval/            cls_eval.py · cls_variants.py · score_eval.py · score_variants.py · policy_retrieval_eval.py
-                 answer_eval.py · answer_variants.py · common.py · cli_transport.py · data/(정답셋·라벨 기준) · results/(실험 결과)
+                 extract_eval.py · extract_variants.py · answer_eval.py · answer_variants.py · chat_eval.py · common.py · cli_transport.py · data/(정답셋·라벨 기준) · results/(실험 결과)
 frontend/src/    App.jsx · main.jsx · styles.css
 ```
