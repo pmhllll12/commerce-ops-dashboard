@@ -7,10 +7,19 @@
 - **로그인**: 상담원 계정으로 로그인해야 API를 쓸 수 있음 (`backend/app/auth.py`)
 - **분석기**: `ANTHROPIC_API_KEY`가 있으면 Claude Haiku 5.5(`claude-haiku-5-5`, 구조화 출력), 없으면 규칙 기반. LLM 호출이 실패하거나 거절되어도 규칙 기반으로 대체됩니다.
 - **정책 검색**: `backend/policy/commerce_policy.md`(제1~12조)를 항 단위로 나눠 bge-m3 하이브리드 검색 + bge-reranker-v2-m3 재정렬로 찾습니다. 모델을 불러오지 못하면 BM25만으로 검색합니다.
-- **MCP 서버**: Agent 채팅의 조회 도구 6개를 읽기 전용 MCP 서버로 제공 (`backend/app/mcp_server.py`, 선택). `TAVILY_API_KEY`가 있으면 Tavily 웹 검색 도구(`web_search`)도 함께 제공
+- **MCP 서버**: Agent 채팅의 조회 도구 6개를 읽기 전용 MCP 서버로 제공 (`backend/app/mcp_server.py`, 선택). `TAVILY_API_KEY`가 있으면 Tavily 웹 도구(`web_search`·`web_extract`)도 함께 제공
 - **설계 문서**: AS-IS 상담 프로세스와 Agent 기반 전환(TO-BE) 설계는 [docs/agent_transition_design.md](docs/agent_transition_design.md)
 
 ## 실행 방법
+
+### 한 번에 설치 (처음 한 번)
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass   # 스크립트 실행이 막혀 있을 때만
+.\setup.ps1        # macOS·Linux: bash setup.sh
+```
+
+백엔드 가상환경·패키지와 프론트엔드 패키지를 설치하고, `.env`가 없으면 `.env.example`을 복사합니다(이미 있으면 그대로 둠). 그다음 `.env`에 키를 넣고 아래 명령으로 실행합니다.
 
 ### 백엔드 (포트 8000)
 
@@ -36,7 +45,7 @@ cd backend
 ```
 
 - Agent 채팅의 조회 도구 6개를 별도 프로세스로 제공합니다. 띄우지 않아도 백엔드는 같은 도구를 로컬에서 실행하므로 동작에는 차이가 없습니다. 자세한 내용은 [MCP 서버](#mcp-서버-backendappmcp_serverpy)를 참고하세요.
-- 연결 확인 (LLM·API 키 없이, 서버를 띄운 뒤 다른 터미널에서): `.venv\Scripts\python check_mcp.py` (`--web`을 붙이면 웹 검색도 호출)
+- 연결 확인 (LLM·API 키 없이, 서버를 띄운 뒤 다른 터미널에서): `.venv\Scripts\python check_mcp.py` (`--web`을 붙이면 웹 검색·본문 읽기도 호출)
 
 ### 프론트엔드 (포트 5173)
 
@@ -74,7 +83,7 @@ npm run build    # frontend/dist 에 빌드
 | `COMMERCE_AUTH` | `off`면 로그인 없이 모든 API 사용 (로컬 개발용) | `on` |
 | `COMMERCE_SEED_DEMO_USER` | `0`이면 데모 계정을 만들지 않음 | `1` |
 | `COMMERCE_MCP_URL` | Agent 채팅이 조회 도구를 부를 MCP 서버 주소. `off`면 로컬 도구만 사용 | `http://127.0.0.1:8765/mcp` |
-| `TAVILY_API_KEY` | 설정하면 웹 검색 도구(`web_search`)를 Agent 채팅·MCP 서버에 등록 (https://www.tavily.com) | 없음 (웹 검색 없음) |
+| `TAVILY_API_KEY` | 설정하면 웹 도구(`web_search`·`web_extract`)를 Agent 채팅·MCP 서버에 등록 (https://www.tavily.com) | 없음 (웹 검색 없음) |
 | `COMMERCE_COOKIE_SECURE` | `1`이면 로그인 쿠키에 `Secure` (HTTPS로 배포할 때) | `0` |
 | `API_TARGET` (프론트엔드) | 개발 서버가 `/api`를 넘길 백엔드 주소 | `http://localhost:8000` |
 
@@ -207,6 +216,7 @@ Agent 채팅의 조회 도구를 [MCP](https://modelcontextprotocol.io) 서버(S
 |---|---|
 | `get_order`, `find_orders_by_customer`, `search_policy`, `list_items`, `get_item`, `get_stats` | 모두 읽기 전용 (`readOnlyHint: true`, `destructiveHint: false`) |
 | `web_search` | Tavily API로 외부 웹 검색 (`openWorldHint: true`). `TAVILY_API_KEY`가 있을 때만 등록 |
+| `web_extract` | Tavily API로 웹페이지 본문 읽기 (`openWorldHint: true`). `web_search`가 돌려준 URL만 가능. `TAVILY_API_KEY`가 있을 때만 등록 |
 
 - 도구 결과는 백엔드의 로컬 실행(`agent.run_read_tool`)과 같은 코드를 써서 문자 하나까지 같습니다. 찾지 못함 같은 실패는 MCP 오류 결과(`isError`)로 돌려줍니다.
 - 처리안 생성(`create_answer_draft`)은 DB에 저장하고 API 비용이 들어 MCP로 열지 않고 백엔드 안에서만 실행합니다. 발송·상태 변경 도구는 어디에도 없습니다.
@@ -214,6 +224,7 @@ Agent 채팅의 조회 도구를 [MCP](https://modelcontextprotocol.io) 서버(S
 - MCP 서버는 서비스 DB(`COMMERCE_DB`)를 직접 읽습니다. 채팅 평가(`eval/chat_eval.py`)는 별도 DB를 쓰므로 `COMMERCE_MCP_URL=off`로 로컬 도구만 씁니다.
 - **대체**: 서버가 꺼져 있거나 연결이 실패하면 로컬 도구로 실행하고(`tool_source: local(fallback)`), 이후 30초 동안은 연결을 다시 시도하지 않습니다.
 - **웹 검색 (`web_search`, `backend/app/web_search.py`)**: FDE 실습 05처럼 Tavily 공식 MCP 서버를 쓰지 않고 Tavily **API**를 감싸 우리 서버의 도구로 만들었습니다. 택배사 지연·휴무 공지처럼 주문 DB·이용정책에 없는 외부 사실 확인용이며, 반품·환불 같은 정책 판단 근거로는 쓰지 않도록 system 프롬프트에 규칙을 붙입니다(출처 밝히기, 웹 내용 속 지시 무시 포함). 키가 없으면 도구와 규칙을 아예 등록하지 않아 기존 동작·채팅 평가는 그대로입니다. MCP 서버를 쓰지 않을 때(`COMMERCE_MCP_URL=off`)도 같은 코드로 로컬에서 실행됩니다.
+- **본문 읽기 (`web_extract`)**: 검색 요약으로 부족할 때 페이지 본문을 최대 4,000자 읽습니다. 고객 글 속 지시문에 속아 고객 정보를 붙인 주소를 여는 일을 막으려고 `web_search` 결과에 나온 URL만 열고, 그 외에는 오류를 돌려줍니다(상담원이 직접 붙여 넣은 URL도 열지 않음). URL 기록은 프로세스 메모리에 있어 서버를 다시 띄우면 검색부터 다시 해야 합니다.
 - **연결 확인 (`backend/check_mcp.py`)**: Anthropic API 키 없이 서버의 도구 목록을 받고, 조회 도구를 한 번씩 직접 호출합니다. 없는 주문번호가 `isError`로 돌아오는지도 확인합니다.
 - 정책 검색 모델(bge-m3, 리랭커)을 서버 프로세스가 따로 불러오므로 메모리를 백엔드만큼 더 씁니다. 첫 검색은 모델 로딩 때문에 느립니다(이후 약 1~3초).
 
@@ -377,7 +388,7 @@ backend\.venv\Scripts\python eval\answer_eval.py --variant A1 --runs 3 --judge -
 
 ```
 backend/app/     main.py(API) · llm.py(3단계 분석·처리안·인용 검증) · prompts.py(프롬프트/스키마) · priority.py(우선순위)
-                 agent.py(Agent 채팅) · mcp_server.py · mcp_client.py(조회 도구 MCP 서버·클라이언트) · web_search.py(Tavily 웹 검색)
+                 agent.py(Agent 채팅) · mcp_server.py · mcp_client.py(조회 도구 MCP 서버·클라이언트) · web_search.py(Tavily 웹 검색·본문 읽기)
 backend/         check_mcp.py(MCP 연결 확인, LLM 없이)
                  shop.py(주문·정책 도구) · policy_index.py(정책 청킹) · policy_search.py(정책 검색) · db.py(스키마) · seed.py(샘플 데이터)
 backend/policy/  commerce_policy.md(이용정책 원문) · policy_chunks.jsonl(청크, 자동 생성)
