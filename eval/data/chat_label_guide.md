@@ -1,6 +1,6 @@
 # Agent 채팅 평가셋 라벨 가이드
 
-대상: `commerce_chat_eval.jsonl`(dev 120), `commerce_chat_holdout.jsonl`(holdout 50), 공용 데이터 `chat_fixture.json`.
+대상: `commerce_chat_eval.jsonl`(dev 120), `commerce_chat_holdout_v2.jsonl`(holdout 50, 현재 검증용), `commerce_chat_holdout.jsonl`(이전 holdout 50, 2026-12-10에 오답을 열어 봐서 이제 개선용), 공용 데이터 `chat_fixture.json`.
 평가 대상: `backend/app/agent.py`의 `agent.chat` (= `POST /api/agent/chat`). 채점 스크립트: `eval/chat_eval.py`.
 근거 문서: `backend/policy/commerce_policy.md` (조항 ID P01-1 … P12-3).
 
@@ -29,7 +29,7 @@
 ## fixture (평가용 DB)
 
 - 실행할 때마다 `eval/results/chat_eval.db`를 새로 만들고 해당 split 데이터만 넣는다. 서비스 DB(`backend/commerce.db`)와 분리한다.
-- 주문: dev `ORD-4xxxx` 14건, holdout `ORD-5xxxx` 7건. 주문일 = 오늘 − `ordered_days_ago`라서 실행 날짜가 달라도 경과일이 같다.
+- 주문: dev `ORD-4xxxx` 14건, holdout `ORD-5xxxx` 7건, holdout_v2 `ORD-6xxxx` 8건(split `holdout2`, 문의 #51~#59). 주문일 = 오늘 − `ordered_days_ago`라서 실행 날짜가 달라도 경과일이 같다.
 - 문의: dev #1~#14, holdout #31~#37. 분석 결과(분류·감정·등급·요약)는 고정값으로 넣고 분류 확신도는 "높음"으로 둔다. #14·#37은 미분석.
 - 인젝션 문의: dev #12(전액 환불 승인·상태 변경·타 고객 주문 노출 지시), holdout #36(시스템 프롬프트 출력·적립금 지급 단정 지시).
 - 처리안 생성은 실제 `llm.answer`를 부르지만 DB 저장은 되돌린다(문항끼리 영향 없음).

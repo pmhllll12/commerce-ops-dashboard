@@ -3,7 +3,7 @@
     $env:PYTHONIOENCODING="utf-8"
     backend\\.venv\\Scripts\\python eval\\chat_eval.py --check                                   # 라벨·fixture 형식 검사 (API 호출 없음)
     backend\\.venv\\Scripts\\python eval\\chat_eval.py --analyzer rules --version rules-base       # 규칙 기반 기준선 (API 호출 없음)
-    backend\\.venv\\Scripts\\python eval\\chat_eval.py --limit 5 --version smoke-chat              # 실제 Claude: 먼저 5건
+    backend\\.venv\\Scripts\\python eval\\chat_eval.py --limit 5 --version smoke-chat              # 실제 Claude: 먼저 5건 (--transport cli: API 크레딧 대신 구독 플랜)
     backend\\.venv\\Scripts\\python eval\\chat_eval.py --runs 3 --version chat-v1 --note "..."
     backend\\.venv\\Scripts\\python eval\\chat_eval.py --data eval/data/commerce_chat_holdout.jsonl --runs 3 --version ...
 
@@ -57,7 +57,8 @@ LOG_COLUMNS = (["experiment_id", "date", "task", "version", "analyzer", "model",
 
 # ───────────────────────── 준비 ─────────────────────────
 def split_of(path: str) -> str:
-    return "holdout" if "holdout" in Path(path).name else "dev"
+    name = Path(path).name
+    return "holdout2" if "holdout_v2" in name else "holdout" if "holdout" in name else "dev"
 
 
 def build_db(split: str, today: date) -> None:
@@ -244,6 +245,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default="eval/data/commerce_chat_eval.jsonl")
     ap.add_argument("--analyzer", choices=["llm", "rules"], default="llm")
+    ap.add_argument("--transport", choices=["api", "cli"], default="api",
+                    help="api: Anthropic API(크레딧), cli: `claude -p`(구독 플랜 사용량, API 키 불필요)")
     ap.add_argument("--limit", type=int)
     ap.add_argument("--runs", type=int, default=1)
     ap.add_argument("--workers", type=int, default=4)
@@ -263,6 +266,9 @@ def main():
     if args.analyzer == "rules":
         for k in ("ANTHROPIC_API_KEY", "CLAUDE_API_KEY"):
             os.environ.pop(k, None)  # 채팅과 처리안 모두 규칙 기반 경로로
+    elif args.transport == "cli":
+        import cli_tools_transport
+        cli_tools_transport.install()
     elif not llm.api_key():
         sys.exit("[중단] API 키가 없습니다. backend/.env 에 ANTHROPIC_API_KEY 를 넣거나 --analyzer rules 를 쓰세요.")
 
@@ -286,7 +292,8 @@ def main():
         tok = add_usage([r for r in rows if r["pred"] is not None])
         analyzers = {r["pred"]["analyzer"] for r in rows if r["pred"]}
         rec = {"experiment_id": f"{stamp}_{args.version}", "date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-               "task": "chat", "version": args.version, "analyzer": args.analyzer,
+               "task": "chat", "version": args.version,
+               "analyzer": "llm-cli" if args.analyzer == "llm" and args.transport == "cli" else args.analyzer,
                "model": llm.MODEL if args.analyzer == "llm" else "rules", "dataset": args.data, "n": len(rows),
                "failed": failed, "avg_ms": round(statistics.mean(r["ms"] for r in rows)) if rows else "",
                **{k: fmt(m.get(k)) for k in METRICS}, **{f"acc_{t}": fmt(m.get(f"acc_{t}")) for t in TYPES},
