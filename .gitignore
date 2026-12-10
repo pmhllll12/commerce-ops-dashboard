@@ -14,6 +14,7 @@ backend/*.db
 # 비밀 정보
 .env
 .env.*
+!.env.example
 
 # 편집기 잠금 파일
 .~lock.*

@@ -102,7 +102,7 @@ flowchart TB
     T1[get_order / find_orders_by_customer]
     T2[search_policy<br/>정책 검색 RAG]
     T3[list_items / get_item / get_stats]
-    T4[web_search · Tavily<br/>키가 있을 때만]
+    T4[web_search / web_extract · Tavily<br/>키가 있을 때만]
   end
   Q --> PIPE --> D[(대시보드<br/>우선순위 순 목록)]
   D --> ON
@@ -122,8 +122,8 @@ flowchart TB
 | ④ **처리안·답변 초안 Agent** | 주문 조회·정책 검색 도구를 스스로 호출한 뒤 처리 판단, 할 일, 고객 답변 초안 작성 | PP2, PP3, PP4 | `llm._answer_claude`, `ANSWER_PROMPT` v2 |
 | 인용 검증 (코드) | 실제로 검색되지 않은 조항을 인용하면 '상담원 확인 필요'로 바꿈 | PP3 | `llm.verify_policy_refs` |
 | ⑤ **상담원 보조 Agent 채팅** | "이 문의 주문 상태는?", "긴급 건 알려줘", "단순변심 반품 기간은?"처럼 말로 물으면 도구를 골라 답함 | PP2, PP4 | `agent.py` + MCP 서버 |
-| **MCP 서버** | 조회 도구 7개를 별도 프로세스(Streamable HTTP, `127.0.0.1:8765/mcp`)로 제공. 내부 조회 6개에 웹 검색(`web_search`)을 더함. `web_search`는 `TAVILY_API_KEY`가 있을 때만 등록. Claude Desktop 등 다른 Agent에도 연결 가능. 서버가 꺼져 있으면 백엔드가 같은 도구를 로컬에서 실행 | PP2 | `mcp_server.py`, `mcp_client.py`, `check_mcp.py` |
-| 웹 검색 (`web_search`) | 택배사 배송 지연·휴무 공지처럼 주문 DB와 이용정책에 없는 외부 사실을 찾음. 결과는 출처와 함께 참고용으로만 전달 | PP3, PP5 | `web_search.py` |
+| **MCP 서버** | 조회 도구 8개를 별도 프로세스(Streamable HTTP, `127.0.0.1:8765/mcp`)로 제공. 내부 조회 6개에 웹 검색(`web_search`)과 본문 읽기(`web_extract`)를 더함. 웹 도구는 `TAVILY_API_KEY`가 있을 때만 등록. Claude Desktop 등 다른 Agent에도 연결 가능. 서버가 꺼져 있으면 백엔드가 같은 도구를 로컬에서 실행 | PP2 | `mcp_server.py`, `mcp_client.py`, `check_mcp.py` |
+| 웹 검색·본문 읽기 (`web_search`, `web_extract`) | 택배사 배송 지연·휴무 공지처럼 주문 DB와 이용정책에 없는 외부 사실을 찾음. 결과는 출처와 함께 참고용으로만 전달 | PP3, PP5 | `web_search.py` |
 
 ### 3.3 TO-BE 처리 흐름
 
@@ -149,6 +149,7 @@ flowchart LR
 | 정책을 지어내서 안내 | 정책 판단은 검색된 조항만 근거로 사용. 인용 검증으로 검색되지 않은 조항을 잡아냄 |
 | 고객 글 속 지시문(프롬프트 인젝션) | 모든 프롬프트에 제약을 넣고, 평가셋에 인젝션 문항을 포함 |
 | 웹 검색 결과를 정책처럼 사용 | 웹 검색은 반품·교환·환불·취소 판단 근거로 쓰지 않음(판단은 `search_policy` 조항만). 웹 페이지 속 지시문도 따르지 않음. MCP 표시는 외부 접근(`openWorldHint=True`)이며, 키가 없으면 도구 목록에서 빠짐 |
+| 고객 정보가 외부 주소로 새어 나감 | `web_extract`는 `web_search`가 돌려준 URL만 열도록 코드로 제한 |
 | Agent가 마음대로 실행 | 발송·상태 변경 도구가 없음. MCP 서버 도구는 모두 읽기 전용(`readOnlyHint`). 처리안 생성(DB 저장·비용 발생)은 MCP로 열지 않고 백엔드 안에 둠 |
 | 고객 개인정보 노출 | 상담원 로그인 필수. MCP 서버는 127.0.0.1에만 띄움 (MCP 서버 자체 인증은 아직 없음) |
 | LLM·도구 서버 장애 | 규칙 기반 분석기·로컬 도구로 자동 대체 (`analyzer: rules(fallback)`, `tool_source: local(fallback)`). MCP 서버가 한 번 응답하지 않으면 30초 동안은 바로 로컬 도구를 씀 |

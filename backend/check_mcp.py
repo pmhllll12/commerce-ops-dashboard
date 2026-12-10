@@ -2,7 +2,7 @@
 
 실행 (backend 폴더에서, 다른 터미널에 `python -m app.mcp_server`가 켜져 있어야 함):
     .venv\\Scripts\\python check_mcp.py
-    .venv\\Scripts\\python check_mcp.py --web                                   # web_search(Tavily)도 호출
+    .venv\\Scripts\\python check_mcp.py --web                                   # web_search·web_extract(Tavily)도 호출
     .venv\\Scripts\\python check_mcp.py --url http://127.0.0.1:8766/mcp
 
 - 서버의 도구 목록을 받아 출력하고, 조회 도구를 한 번씩 직접 호출한다.
@@ -10,6 +10,7 @@
 """
 import argparse
 import asyncio
+import json
 import os
 import sys
 
@@ -46,8 +47,10 @@ async def run(url: str, web: bool) -> bool:
             if web:
                 if "web_search" in names:
                     checks.append(("web_search", {"query": "CJ대한통운 배송 지연 공지", "max_results": 2}, False))
+                    # 검색 결과에 없던 URL은 열지 않아야 정상
+                    checks.append(("web_extract", {"url": "https://example.com/?q=not-in-search"}, True))
                 else:
-                    print("\n[web_search] 서버에 없음 → 서버를 띄운 환경에 TAVILY_API_KEY를 넣고 다시 실행하세요.")
+                    print("\n[web_search·web_extract] 서버에 없음 → 서버를 띄운 환경에 TAVILY_API_KEY를 넣고 다시 실행하세요.")
 
             ok = True
             for name, args, expect_error in checks:
@@ -56,6 +59,8 @@ async def run(url: str, web: bool) -> bool:
                 good = bool(res.is_error) == expect_error
                 ok &= good
                 flag = ("정상" if good else "확인 필요") + (" (오류 기대)" if expect_error else "")
+                if name == "web_search" and good and text.startswith("["):
+                    checks.append(("web_extract", {"url": json.loads(text)[0]["url"]}, False))  # 검색 1위 본문 읽기
                 print(f"\n[{name}] {args} → {flag}\n  {text[:240]}{' …' if len(text) > 240 else ''}")
     return ok
 
@@ -63,7 +68,7 @@ async def run(url: str, web: bool) -> bool:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", default=os.getenv("COMMERCE_MCP_URL") or DEFAULT_URL)
-    ap.add_argument("--web", action="store_true", help="web_search(Tavily)도 호출 (서버 쪽 TAVILY_API_KEY 필요)")
+    ap.add_argument("--web", action="store_true", help="web_search·web_extract(Tavily)도 호출 (서버 쪽 TAVILY_API_KEY 필요)")
     a = ap.parse_args()
     try:
         ok = asyncio.run(run(a.url, a.web))
