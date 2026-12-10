@@ -6,7 +6,7 @@
     backend\\.venv\\Scripts\\python eval\\answer_eval.py --variant A1 --data eval/data/commerce_answer_holdout.jsonl ...
 
 - 처리안 단계만 잰다: 분류는 정답(category)으로 고정하고, 주문은 평가용 DB(results 폴더의 answer_eval.db)에 넣는다.
-- 처리안은 function calling이라 API 경로만 지원한다. --judge 심사는 --judge-transport cli 로 구독 플랜을 쓸 수 있다.
+- --transport cli 를 주면 처리안과 --judge 심사 모두 API 크레딧 대신 구독 플랜(`claude -p`)을 쓴다.
 - 결과 로그: eval/results/answer_experiments.csv (실행마다 1행). --runs 3 이면 3회 평균도 출력한다.
 
 지표 (라벨 형식은 eval/data/answer_label_guide.md)
@@ -243,6 +243,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default="eval/data/commerce_answer_eval.jsonl")
     ap.add_argument("--variant", choices=list(av.VARIANTS), required=True)
+    ap.add_argument("--transport", choices=["api", "cli"], default="api",
+                    help="api: Anthropic API(크레딧), cli: `claude -p`(구독 플랜 사용량, API 키 불필요)")
     ap.add_argument("--limit", type=int)
     ap.add_argument("--runs", type=int, default=1)
     ap.add_argument("--workers", type=int, default=4)
@@ -252,8 +254,12 @@ def main():
     ap.add_argument("--note", default="")
     args = ap.parse_args()
 
-    if not llm.api_key():
-        sys.exit("[중단] 처리안 평가는 API 경로만 지원합니다. backend/.env 에 ANTHROPIC_API_KEY 를 넣으세요.")
+    if args.transport == "cli":
+        import cli_tools_transport
+        cli_tools_transport.install()
+        args.judge_transport = "cli"
+    elif not llm.api_key():
+        sys.exit("[중단] API 키가 없습니다. backend/.env 에 ANTHROPIC_API_KEY 를 넣거나 --transport cli 를 쓰세요.")
     items = load_jsonl(args.data)
     items = items[: args.limit] if args.limit else items
     build_db(items, date.today())
@@ -280,7 +286,8 @@ def main():
                                                            "usage", "error", "ms")}, ensure_ascii=False) + "\n")
         tok = add_usage([r for r in rows if r["pred"] is not None])
         rec = {"experiment_id": f"{stamp}_{args.version}", "date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-               "task": "answer", "version": args.version, "variant": args.variant, "model": llm.MODEL,
+               "task": "answer", "version": args.version, "variant": args.variant,
+               "model": llm.MODEL + ("-cli" if args.transport == "cli" else ""),
                "dataset": args.data, "n": len(rows), "failed": failed,
                "avg_ms": round(statistics.mean(r["ms"] for r in rows)) if rows else "",
                **{k: fmt(m.get(k)) for k in METRICS}, **{f"acc_{t}": fmt(m.get(f"acc_{t}")) for t in TYPES},
