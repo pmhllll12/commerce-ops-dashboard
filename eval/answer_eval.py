@@ -53,12 +53,13 @@ LOG_COLUMNS = (["experiment_id", "date", "task", "version", "variant", "model", 
                + METRICS + [f"acc_{t}" for t in TYPES] + [f"tok_{k}" for k in USAGE_KEYS]
                + ["judge", "note", "results_dir"])
 
-JUDGE_VERSION = "j1"
+JUDGE_VERSION = "j2"  # j2: 제2조(용어 정의)를 항상 함께 준다 (j1 은 검색된 조항만)
+JUDGE_BASE_CLAUSES = ["P02-1", "P02-2", "P02-3", "P02-4"]
 JUDGE_PROMPT = """# 역할
 쇼핑몰 CS 처리안을 검수합니다. 처리안이 **근거 조항에 없는 정책 내용**을 사실처럼 단정했는지만 판정합니다.
 
 ## 입력
-- `<clauses>`: 처리안을 만들 때 모델이 본 이용정책 조항 전부 (없을 수 있음)
+- `<clauses>`: 처리안을 만들 때 모델이 본 이용정책 조항 전부와 이용정책 제2조(용어의 정의)
 - `<answer>`: 처리안의 policy_check(상담원용 판단)와 customer_reply(고객 답변)
 
 ## 판정 기준
@@ -179,6 +180,7 @@ def judge(rows: list[dict], workers: int) -> None:
     def one(r):
         res, calls = r["pred"]["result"], r["pred"]["calls"]
         ids = list(dict.fromkeys(cid for c in calls if c["name"] == "search_policy" for cid in c.get("clause_ids", [])))
+        ids = list(dict.fromkeys([*JUDGE_BASE_CLAUSES, *ids]))
         clauses = "\n".join(f"[{c['clause_id']}] {c['ref']}({c['title']}) {c['body']}" for c in policy_search.clauses(ids))
         user = (f"<clauses>\n{clauses or '(조항 없음)'}\n</clauses>\n<answer>\npolicy_check: {res.get('policy_check', '')}\n"
                 f"customer_reply: {res.get('customer_reply', '')}\n</answer>")
