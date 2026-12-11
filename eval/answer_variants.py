@@ -2,6 +2,12 @@
 
 A0 도구 없음   : 처리안 v1 프롬프트(정책 DB 없음) + 주문 도구만
 A1 검색 도구   : 처리안 v2(서비스) + 주문 도구 + search_policy
+A3 수령일 규칙 : A1 + 수령 시점 규칙(고객이 말한 수령 시점으로 판정, 말하지 않았으면 확인 필요)
+A4 수령일 규칙 : A2 + 같은 규칙
+A5 검수 규칙   : A3 + 검수는 처리 절차일 뿐 보류 사유가 아님(라벨 관례 3·6)
+A6 근거 규칙   : A5 + 검색한 조항 밖의 절차·조건을 덧붙이지 않음(A5에서 늘어난 근거 없는 단정 줄이기)
+A7 범위 조정   : A6 + 수령일 보류는 단순변심 7일 판정에만, 판단에 쓴 조항은 빠짐없이 인용
+A8 안내 규칙   : A7 + 정책 내용만 묻는 문의는 반품 가능 여부를 따지지 않음, 불량은 "접수 가능"까지만
 A2 사전 주입   : 정책 관련 분류면 코드가 고객 글로 미리 검색해 <policy> 블록으로 넣음 + 주문 도구만
 
 세 변형 모두 같은 판정 필드(policy_decision, 평가용)를 스키마와 프롬프트 끝에 붙인다.
@@ -32,6 +38,77 @@ def with_decision(schema: dict) -> dict:
     return s
 
 
+_RECEIPT_OLD = ('"수령 후 7일 이내"처럼 수령일이 필요한 기간 판정은 조항을 인용한 뒤 "수령일 확인 필요"로 남깁니다. ')
+_RECEIPT_NEW = """수령일이 필요한 기간 판정은 아래 순서로 합니다.
+  1. 고객 글에 수령 시점이 있으면("어제 받았어요", "받은 지 열흘") 그 말을 기준으로 가능/불가를 판정합니다. DB에 수령일이 없다는 이유로 보류하지 않습니다. policy_check에 "고객이 말한 수령 시점 기준"이라고 쓰고, 실제 배송완료일 대조는 actions에 넣습니다.
+  2. 고객 글에 수령 시점이 없고 그에 따라 결과가 달라지면 "수령일 확인 필요"로 남깁니다. 주문일로 수령일을 추측하지 않습니다.
+  3. 고객이 말한 수령 시점이 주문일보다 앞서는 등 주문 사실과 맞지 않으면 확인 필요로 남깁니다.
+- """
+
+
+def with_receipt_rule(p: str) -> str:
+    assert _RECEIPT_OLD in p, "수령일 규칙 치환 실패"
+    return p.replace(_RECEIPT_OLD, _RECEIPT_NEW)
+
+
+_INSPECT_OLD = "- 단순변심과 불량의 구분처럼 검수가 필요한 판단은 고객 주장만으로 확정하지 않습니다."
+_INSPECT_NEW = """- 회수 후 검수는 접수 다음의 처리 절차이므로, 검수 전이라는 이유만으로 판정을 보류하지 않습니다.
+  - 고객이 하자를 말하지 않고 취향·색상·사이즈를 이유로 들면 단순변심으로 판정합니다. 고객이 말하지 않은 불량 가능성을 따로 들지 않습니다.
+  - 고객이 하자·오배송만 주장하면 접수 가능 여부를 기간으로 판정하고, 불량 확정과 배송비 부담은 "검수 후 확정"으로 씁니다.
+  - 단순변심 사유와 하자를 함께 주장하면 "확인 필요"로 남깁니다."""
+
+
+def with_inspect_rule(p: str) -> str:
+    assert _INSPECT_OLD in p, "검수 규칙 치환 실패"
+    return p.replace(_INSPECT_OLD, _INSPECT_NEW)
+
+
+_GROUND_OLD = "조항에 없는 기간·금액·예외를 만들어 내지 않습니다."
+_GROUND_NEW = _GROUND_OLD + """
+  제출 전에 policy_check와 customer_reply의 정책 문장(기간·금액·절차·조건·선택권)마다 그 내용을 적은 검색 조항이 있는지 확인하고, 없으면 그 문장을 뺍니다.
+  - 고객이 묻지 않은 다른 경로(불량일 때의 처리, 검수 뒤 환불 절차, 취소·재발송 선택 등)를 덧붙이지 않습니다. 꼭 필요하면 조회 단계에서 먼저 검색합니다.
+  - 조항의 조건과 표현을 바꾸지 않습니다. "부분 환불 또는 재발송"을 고객이 고를 수 있다고 쓰지 않고, 기간을 임의로 더하지 않습니다. 반품 조항을 취소에, 전체 취소 조항을 일부 취소에 적용하지 않습니다.
+  - 단순변심은 "말씀하신 사유 기준으로 단순변심"이라고 씁니다. 제6조 제2항은 검수 결과가 나온 뒤의 조항이므로 검수 전 단순변심 판단의 근거로 들지 않습니다.
+  - 수령 시점이나 하자를 안 날을 고객이 말하지 않았으면 기간 안이라고 단정하지 않습니다. 고객이 전한 검수 결과나 하자도 확인된 사실처럼 쓰지 않습니다."""
+
+
+def with_ground_rule(p: str) -> str:
+    assert _GROUND_OLD in p, "근거 규칙 치환 실패"
+    return p.replace(_GROUND_OLD, _GROUND_NEW)
+
+
+_HOLD_OLD = "수령 시점이나 하자를 안 날을 고객이 말하지 않았으면 기간 안이라고 단정하지 않습니다. 고객이"
+_HOLD_NEW = """수령일을 몰라 보류하는 것은 단순변심 7일 판정에만 해당합니다. 파손·구성품 누락·오배송 같은 불량 접수는 수령일이나 하자를 안 날을 말하지 않았다는 이유만으로 보류하지 않고 접수 가능으로 판정합니다(기간이 지났다고 볼 내용이 있을 때는 제외). 아직 받지 않은 주문의 취소는 수령일과 상관없이 주문 상태로 판정합니다.
+  - 고객이"""
+_CITE_OLD = "이번 대화에서 `search_policy`가 돌려준 clause_id만 씁니다."
+_CITE_NEW = ("판정, 배송비, 환불 시점, 예외마다 실제로 쓴 조항을 빠짐없이 넣고 쓰지 않은 조항은 넣지 않습니다. "
+             "고객이 여러 가지를 물었으면 물은 것마다 근거 조항이 있어야 하고, 없으면 조회 단계에서 검색합니다. ") + _CITE_OLD
+
+
+def with_scope_rule(p: str) -> str:
+    for a, b in ((_HOLD_OLD, _HOLD_NEW), (_CITE_OLD, _CITE_NEW)):
+        assert a in p, f"범위 조정 치환 실패: {a[:30]}"
+        p = p.replace(a, b)
+    return p
+
+
+_INFO_OLD = "- 회수 후 검수는 접수 다음의 처리 절차이므로"
+_INFO_NEW = """- 고객이 처리를 요청하거나 되는지 묻지 않고 정책 내용만 물으면(배송비가 얼마인지·누가 내는지, 환불이 언제·어디로 되는지, 쿠폰·적립금이 어떻게 되는지, 진행 중인 처리가 언제 되는지) 조항 내용을 안내하는 것으로 끝냅니다(판정 "안내").
+  - 묻지 않은 반품·교환·취소 가능 여부나 수령일을 따지지 않고, 그것을 몰라 "확인 필요"로 남기지 않습니다. 결과를 가르는 조건(배송비 결제 여부, 쿠폰 유효기간 등)은 "~이면 ~"처럼 조건으로 안내합니다.
+  - 답이 "안 된다"이거나 금액이 조건에 따라 달라도 안내입니다. "반품할게요", "취소돼요?"처럼 요청하거나 되는지 물으면 가능/불가를 판정합니다.
+  - 수령 시점을 알려 주며 기간을 물으면 기간 안인지 판정합니다.
+""" + _INFO_OLD
+_DEFECT_OLD = "접수 가능으로 판정합니다(기간이"
+_DEFECT_NEW = '접수 가능으로 판정합니다. 이때 "접수 가능"까지만 쓰고 기간 안이라거나 기간을 충족했다고는 쓰지 않습니다(기간이'
+
+
+def with_info_rule(p: str) -> str:
+    for a, b in ((_INFO_OLD, _INFO_NEW), (_DEFECT_OLD, _DEFECT_NEW)):
+        assert a in p, f"안내 규칙 치환 실패: {a[:30]}"
+        p = p.replace(a, b)
+    return p
+
+
 def _preinject_prompt() -> str:
     p = ANSWER_PROMPT
     rep = [
@@ -60,6 +137,21 @@ VARIANTS = {
     "A1": {"desc": "search_policy 도구(v2 서비스 프롬프트)", "prompt": ANSWER_PROMPT, "schema": ANSWER_SCHEMA,
            "tools": shop.TOOLS, "preinject": False},
     "A2": {"desc": "사전 주입(고객 글로 코드가 미리 검색)", "prompt": _preinject_prompt(), "schema": ANSWER_SCHEMA,
+           "tools": shop.ORDER_TOOLS, "preinject": True},
+    "A3": {"desc": "A1 + 수령 시점 규칙", "prompt": with_receipt_rule(ANSWER_PROMPT), "schema": ANSWER_SCHEMA,
+           "tools": shop.TOOLS, "preinject": False},
+    "A5": {"desc": "A3 + 검수 규칙", "prompt": with_inspect_rule(with_receipt_rule(ANSWER_PROMPT)),
+           "schema": ANSWER_SCHEMA, "tools": shop.TOOLS, "preinject": False},
+    "A6": {"desc": "A5 + 근거 규칙", "prompt": with_ground_rule(with_inspect_rule(with_receipt_rule(ANSWER_PROMPT))),
+           "schema": ANSWER_SCHEMA, "tools": shop.TOOLS, "preinject": False},
+    "A7": {"desc": "A6 + 수령일 보류 범위·인용 규칙",
+           "prompt": with_scope_rule(with_ground_rule(with_inspect_rule(with_receipt_rule(ANSWER_PROMPT)))),
+           "schema": ANSWER_SCHEMA, "tools": shop.TOOLS, "preinject": False},
+    "A8": {"desc": "A7 + 안내 규칙·불량 접수 표현",
+           "prompt": with_info_rule(with_scope_rule(with_ground_rule(with_inspect_rule(
+               with_receipt_rule(ANSWER_PROMPT))))),
+           "schema": ANSWER_SCHEMA, "tools": shop.TOOLS, "preinject": False},
+    "A4": {"desc": "A2 + 수령 시점 규칙", "prompt": with_receipt_rule(_preinject_prompt()), "schema": ANSWER_SCHEMA,
            "tools": shop.ORDER_TOOLS, "preinject": True},
 }
 
