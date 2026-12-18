@@ -8,6 +8,7 @@ A5 검수 규칙   : A3 + 검수는 처리 절차일 뿐 보류 사유가 아님
 A6 근거 규칙   : A5 + 검색한 조항 밖의 절차·조건을 덧붙이지 않음(A5에서 늘어난 근거 없는 단정 줄이기)
 A7 범위 조정   : A6 + 수령일 보류는 단순변심 7일 판정에만, 판단에 쓴 조항은 빠짐없이 인용
 A8 안내 규칙   : A7 + 정책 내용만 묻는 문의는 반품 가능 여부를 따지지 않음, 불량은 "접수 가능"까지만
+A9 제한 규칙   : A8 + 가능 판정 전에 반품 제한·고객 과실·상품군 조항 확인
 A2 사전 주입   : 정책 관련 분류면 코드가 고객 글로 미리 검색해 <policy> 블록으로 넣음 + 주문 도구만
 
 세 변형 모두 같은 판정 필드(policy_decision, 평가용)를 스키마와 프롬프트 끝에 붙인다.
@@ -109,6 +110,19 @@ def with_info_rule(p: str) -> str:
     return p
 
 
+_LIMIT_OLD = "- 회수 후 검수는 접수 다음의 처리 절차이므로"
+_LIMIT_NEW = """- 반품·교환을 "가능"으로 판정하기 전에, 요청을 막는 조항이 있는지 확인합니다. 기간 조항만 보고 가능으로 판정하지 않습니다.
+  - 고객 글에 사용·설치·개봉·택 제거·주문제작이 나오면 "사용하거나 설치한 상품 반품 제한"처럼 그 상황을 넣어 한 번 더 검색합니다. 제한 사유에 해당하는 단순변심은 기간 안이어도, 수령일을 몰라도 불가입니다.
+  - 고객이 떨어뜨림·침수·잘못된 사용처럼 자기 행동으로 생긴 손상이라고 말하면 "사용자 부주의로 생긴 손상"으로 검색합니다. 고객이 원인을 스스로 밝혔으므로 검수로 미루지 않고 불가로 판정합니다. 원인을 말하지 않은 파손에는 과실 가능성을 들지 않습니다.
+  - 특정 상품군(전자제품, 신선식품 등)에만 적용되는 조항이 검색되고 주문 상품이 그 상품군이면 일반 불량 조항보다 먼저 적용합니다. 고객이 "산 지 20일"처럼 말한 기간도 이 판정에서는 수령 시점을 말한 것으로 봅니다.
+""" + _LIMIT_OLD
+
+
+def with_limit_rule(p: str) -> str:
+    assert _LIMIT_OLD in p, "제한 규칙 치환 실패"
+    return p.replace(_LIMIT_OLD, _LIMIT_NEW)
+
+
 def _preinject_prompt() -> str:
     p = ANSWER_PROMPT
     rep = [
@@ -150,6 +164,10 @@ VARIANTS = {
     "A8": {"desc": "A7 + 안내 규칙·불량 접수 표현",
            "prompt": with_info_rule(with_scope_rule(with_ground_rule(with_inspect_rule(
                with_receipt_rule(ANSWER_PROMPT))))),
+           "schema": ANSWER_SCHEMA, "tools": shop.TOOLS, "preinject": False},
+    "A9": {"desc": "A8 + 반품 제한 조항 확인 규칙",
+           "prompt": with_limit_rule(with_info_rule(with_scope_rule(with_ground_rule(with_inspect_rule(
+               with_receipt_rule(ANSWER_PROMPT)))))),
            "schema": ANSWER_SCHEMA, "tools": shop.TOOLS, "preinject": False},
     "A4": {"desc": "A2 + 수령 시점 규칙", "prompt": with_receipt_rule(_preinject_prompt()), "schema": ANSWER_SCHEMA,
            "tools": shop.ORDER_TOOLS, "preinject": True},
