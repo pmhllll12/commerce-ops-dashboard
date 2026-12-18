@@ -3,7 +3,7 @@
 고객 문의·리뷰를 자동으로 분류·추출·채점해 우선순위 순으로 보여주고, 필요하면 주문 조회와 이용정책 검색을 거쳐 처리안과 고객 답변 초안을 만드는 운영 도구입니다.
 
 - **백엔드**: FastAPI + SQLite (`backend/`)
-- **프론트엔드**: React + Vite (`frontend/`). 헤더 / 좌측 메뉴 / 가운데 업무 영역 / 우측 Agent 채팅 화면
+- **프론트엔드**: React + Vite (`frontend/`). 헤더 / 좌측 메뉴 / 가운데 업무 영역 / 우측 Agent 채팅 화면. 로그인 직후 첫 화면은 LLM 평가 결과 요약(`frontend/src/EvalResults.jsx`, 수치는 `frontend/src/evalResults.js`에서 README 결과 표와 맞춰 관리)
 - **로그인**: 상담원 계정으로 로그인해야 API를 쓸 수 있음 (`backend/app/auth.py`)
 - **분석기**: `ANTHROPIC_API_KEY`가 있으면 Claude Haiku 5.5(`claude-haiku-5-5`, 구조화 출력), 없으면 규칙 기반. LLM 호출이 실패하거나 거절되어도 규칙 기반으로 대체됩니다.
 - **정책 검색**: `backend/policy/commerce_policy.md`(제1~12조)를 항 단위로 나눠 bge-m3 하이브리드 검색 + bge-reranker-v2-m3 재정렬로 찾습니다. 모델을 불러오지 못하면 BM25만으로 검색합니다.

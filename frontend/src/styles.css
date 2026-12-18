@@ -156,3 +156,35 @@ ul.warnings { margin:6px 0; padding:6px 10px 6px 24px; border:1px solid var(--mi
 @keyframes blink { 50% { opacity:1; } }
 .chips { display:flex; flex-wrap:wrap; gap:6px; padding:0 20px 10px; }
 .chip-btn { border-radius:99px; font-size:12px; padding:4px 10px; }
+
+/* 평가 결과 (첫 화면) */
+.ev { --ev-dim:#b9c1d0; }
+@media (prefers-color-scheme: dark) { .ev { --ev-dim:#4b5668; } }
+.ev-lead { margin:0 0 16px; line-height:1.6; }
+.ev-tiles { display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:10px; }
+@media (max-width:1400px) { .ev-tiles { grid-template-columns:repeat(3, minmax(0, 1fr)); } }
+@media (max-width:900px) { .ev-tiles { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+.ev-tile { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:4px; }
+.ev-tile.pending { border-style:dashed; }
+.ev-tile-label { font-weight:600; }
+.ev-tile-value { font-size:30px; font-weight:600; line-height:1.15; }
+.ev-tile-metric, .ev-tile-sub { color:var(--muted); font-size:12px; }
+.ev-tile-delta { font-size:13px; }
+.ev-tile-delta .up { color:var(--lo); font-size:10px; }
+.ev-tag { display:inline-block; margin-right:6px; padding:0 6px; border-radius:99px; border:1px solid var(--mid); color:var(--ink); font-size:11px; }
+.ev-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(380px, 1fr)); gap:16px; margin-bottom:16px; }
+.ev-grid > .panel { margin:0; }
+.ev-chart h3 { margin:0; }
+.ev-chart-meta { color:var(--muted); font-size:12px; margin:2px 0 12px; }
+.ev-bars { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }
+.ev-bars li { display:grid; grid-template-columns:minmax(150px, 46%) 1fr 52px; align-items:center; gap:10px; font-size:13px; padding:2px 0; }
+.ev-bar-label { line-height:1.35; }
+.ev-bar-track { height:12px; background:var(--line); border-radius:0 4px 4px 0; }
+.ev-bar-fill { display:block; height:100%; background:var(--ev-dim); border-radius:0 4px 4px 0; }
+.ev-bars li.current .ev-bar-fill { background:var(--brand); }
+.ev-bars li.current .ev-bar-label, .ev-bars li.current .ev-bar-value { font-weight:600; }
+.ev-bar-value { text-align:right; font-variant-numeric:tabular-nums; }
+.ev-note { color:var(--muted); font-size:12px; line-height:1.55; margin:12px 0 0; }
+.ev-table { width:100%; margin-bottom:4px; }
+.ev-table th { text-align:left; font-size:12px; color:var(--muted); font-weight:500; padding:4px 6px; }
+.ev-list { margin:8px 0 0; padding-left:18px; font-size:13px; line-height:1.7; }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Login from "./Login.jsx";
+import EvalResults from "./EvalResults.jsx";
 
 // 로그인이 풀리면(401) 화면 전체를 로그인 화면으로 돌린다.
 const AUTH_LOST = "auth-lost";
@@ -347,6 +348,7 @@ function AgentChat({ selected, onChanged }) {
 }
 
 const MENU = [
+  { key: "eval", label: "평가 결과" },
   { key: "dashboard", label: "대시보드" },
   { key: "items", label: "문의·리뷰" },
   { key: "new", label: "문의 등록" },
@@ -372,7 +374,7 @@ export default function App() {
 }
 
 function Dashboard({ user, onLogout }) {
-  const [view, setView] = useState("dashboard");
+  const [view, setView] = useState("eval");
   const [items, setItems] = useState([]);
   const [stats, setStats] = useState(null);
   const [health, setHealth] = useState(null);
@@ -419,7 +421,7 @@ function Dashboard({ user, onLogout }) {
   const shown = q ? items.filter((i) => [i.customer, i.summary, i.text, i.order_id].some((v) => v?.toLowerCase().includes(q))) : items;
   const urgent = items.filter((i) => ["P1", "P2"].includes(i.priority_level) && i.status !== "resolved").slice(0, 5);
 
-  const title = { dashboard: "대시보드", items: selected ? `문의·리뷰 #${selected.id}` : "문의·리뷰", new: "문의 등록", orders: "주문 조회" }[view];
+  const title = { eval: "LLM 평가 결과", dashboard: "대시보드", items: selected ? `문의·리뷰 #${selected.id}` : "문의·리뷰", new: "문의 등록", orders: "주문 조회" }[view];
   const pendingBtn = stats?.pending_analysis > 0 && (
     <button onClick={analyzeAll} disabled={busy}>{busy ? "분석 중…" : `미분석 ${stats.pending_analysis}건 분석`}</button>
   );
@@ -460,6 +462,8 @@ function Dashboard({ user, onLogout }) {
           {(view === "dashboard" || view === "items") && pendingBtn}
         </div>
         {error && <div className="error">{error}</div>}
+
+        {view === "eval" && <EvalResults />}
 
         {view === "dashboard" && (<>
           <Stats stats={stats} health={health} />
