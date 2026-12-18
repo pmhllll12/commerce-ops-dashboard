@@ -4,6 +4,8 @@
 - 세션 토큰은 쿠키(HttpOnly, SameSite=Lax)로만 주고, DB에는 토큰의 SHA-256 해시만 저장한다.
 - 같은 이메일로 5번 틀리면 5분 동안 로그인을 막는다(서버 메모리).
 - `COMMERCE_AUTH=off` 이면 로그인 없이 모든 API를 쓸 수 있다(로컬 개발·스크립트용).
+- 심사용 링크: `COMMERCE_JUDGE_KEY`(24자 이상)와 `COMMERCE_JUDGE_EMAIL`을 설정하면
+  `/api/auth/link?key=<키>`를 연 사람을 그 계정으로 로그인시키고 첫 화면으로 보낸다. 키가 없으면 꺼져 있다.
 
 계정 관리 (backend 폴더에서):
     .venv\\Scripts\\python -m app.auth add-user me@example.com 홍길동   # 비밀번호는 입력창에서
@@ -22,7 +24,7 @@ import time
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 from .db import connect
@@ -34,7 +36,8 @@ MAX_FAILS, LOCK_SECONDS = 5, 5 * 60
 ITERATIONS = 200_000
 MIN_PASSWORD = 8
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-PUBLIC_PATHS = {"/api/health", "/api/auth/login"}
+PUBLIC_PATHS = {"/api/health", "/api/auth/login", "/api/auth/link"}
+MIN_LINK_KEY = 24
 
 _fails: dict[str, tuple[int, float]] = {}
 _lock = threading.Lock()
@@ -170,6 +173,29 @@ def login(body: LoginIn, response: Response):
     response.set_cookie(COOKIE, token, max_age=ttl if body.remember else None, httponly=True,
                         samesite="lax", secure=_secure_cookie(), path="/")
     return {"email": user["email"], "name": user["name"]}
+
+
+def _link_config() -> Optional[tuple[str, str]]:
+    key = os.getenv("COMMERCE_JUDGE_KEY", "")
+    email = os.getenv("COMMERCE_JUDGE_EMAIL", "").strip().lower()
+    return (key, email) if len(key) >= MIN_LINK_KEY and email else None
+
+
+@router.get("/link")
+def link_login(key: str = ""):
+    """심사용 링크: 키가 맞으면 지정 계정으로 세션을 만들고 첫 화면으로 보낸다.
+    키가 틀리거나 기능이 꺼져 있으면 세션 없이 첫 화면(로그인 화면)으로 보낸다."""
+    cfg = _link_config()
+    resp = RedirectResponse("/", status_code=303)
+    if not cfg or not hmac.compare_digest(key.encode(), cfg[0].encode()):
+        return resp
+    with connect() as conn:
+        row = conn.execute("SELECT id FROM users WHERE email = ?", (cfg[1],)).fetchone()
+    if not row:
+        return resp
+    token = new_session(row["id"], SESSION_TTL)
+    resp.set_cookie(COOKIE, token, httponly=True, samesite="lax", secure=_secure_cookie(), path="/")
+    return resp
 
 
 @router.post("/logout")
