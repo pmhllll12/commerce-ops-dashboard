@@ -85,7 +85,10 @@ npm run build    # frontend/dist 에 빌드
 | `COMMERCE_MCP_URL` | Agent 채팅이 조회 도구를 부를 MCP 서버 주소. `off`면 로컬 도구만 사용 | `http://127.0.0.1:8765/mcp` |
 | `TAVILY_API_KEY` | 설정하면 웹 도구(`web_search`·`web_extract`)를 Agent 채팅·MCP 서버에 등록 (https://www.tavily.com) | 없음 (웹 검색 없음) |
 | `COMMERCE_COOKIE_SECURE` | `1`이면 로그인 쿠키에 `Secure` (HTTPS로 배포할 때) | `0` |
+| `COMMERCE_JUDGE_KEY` | 심사용 링크 키(24자 이상). `COMMERCE_JUDGE_EMAIL`과 함께 설정하면 `/api/auth/link?key=<키>`로 그 계정에 바로 로그인. 비우면 꺼짐 | 없음 |
+| `COMMERCE_JUDGE_EMAIL` | 심사용 링크로 로그인시킬 기존 계정 이메일 | 없음 |
 | `API_TARGET` (프론트엔드) | 개발 서버가 `/api`를 넘길 백엔드 주소 | `http://localhost:8000` |
+| `ALLOWED_HOSTS` (프론트엔드) | 개발 서버에 외부 주소(터널 등)로 접속할 때 허용할 호스트, 쉼표 구분 | 없음 (localhost만) |
 
 ## API
 
@@ -95,6 +98,7 @@ npm run build    # frontend/dist 에 빌드
 | POST | `/api/auth/login` | 로그인 `{email, password, remember}` → 로그인 쿠키 (로그인 불필요) |
 | POST | `/api/auth/logout` | 로그아웃 |
 | GET | `/api/auth/me` | 로그인한 상담원 `{email, name, auth}` |
+| GET | `/api/auth/link?key=` | 심사용 링크. 키가 `COMMERCE_JUDGE_KEY`와 맞으면 `COMMERCE_JUDGE_EMAIL` 계정으로 로그인 쿠키를 주고 `/`로 이동, 틀리거나 꺼져 있으면 쿠키 없이 `/`로 이동 (로그인 불필요) |
 | GET | `/api/items` | 목록 (`kind`, `category`, `status`, `priority_level`, `sort=priority\|recent`) |
 | POST | `/api/items` | 문의/리뷰 등록 (`auto_analyze` 기본 true, `auto_answer` 기본 false) |
 | GET | `/api/items/{id}` | 단건 조회 (연결된 주문 포함) |
