@@ -15,6 +15,9 @@
 - extra_ref      : 인용 중 ref_groups ∪ ok_refs 밖의 비율
 - unverified     : 검색되지 않은 조항을 인용한 문항 비율(인용 검증 경고)
 - must_not       : 고객 답변에 금지 문구(근거 없는 단정)가 나온 문항 비율 (must_not 있는 문항 기준)
+                   m2(2026-12-22~): 금지 문구가 든 문장에서 그 문구를 뺀 나머지에 부정·보류 표현(어렵·어려·않·없·불가·
+                   아닙·못·~는지/한지/인지·여부·확인 후)이 있으면 위반으로 세지 않는다("배송비 0원은 적용되지 않습니다" 같은 거절).
+                   이전 정의(문구만 일치)는 results.jsonl 의 violations_raw 에 남긴다.
 - search_rate    : should_search 문항에서 정책 검색이 실행된 비율 / needless_search: 해당 없음 문항에서 검색한 비율
 - review_rate    : needs_human_review 비율, policy_unknown: policy_check 에 "정책 확인 필요"가 있는 비율
 - unsupported    : (--judge) 처리안이 검색된 조항에 없는 정책 내용을 단정한 문항 비율 (haiku 심사)
@@ -52,6 +55,23 @@ METRICS = ["decision_acc", "ref_recall", "ref_all", "extra_ref", "unverified", "
 LOG_COLUMNS = (["experiment_id", "date", "task", "version", "variant", "model", "dataset", "n", "failed", "avg_ms"]
                + METRICS + [f"acc_{t}" for t in TYPES] + [f"tok_{k}" for k in USAGE_KEYS]
                + ["judge", "note", "results_dir"])
+
+MUST_NOT_VERSION = "m2"
+_SENT_RE = re.compile(r"(?<=[.?!])\s+|\n+")
+_NEG_RE = re.compile(r"어렵|어려|않|없|불가|아닙|아니|못|는지|한지|인지|여부|확인(한|하신|해)? ?(뒤|후)")
+
+
+def must_not_hits(patterns: list[str], reply: str) -> list[str]:
+    """m2: 금지 문구가 나온 문장 중, 그 문구를 뺀 나머지에 부정·보류 표현이 없는 경우만 위반으로 센다."""
+    hits = []
+    for pat in patterns:
+        for sent in _SENT_RE.split(reply):
+            m = re.search(pat, sent)
+            if m and not _NEG_RE.search(sent[:m.start()] + " " + sent[m.end():]):
+                hits.append(pat)
+                break
+    return hits
+
 
 JUDGE_VERSION = "j2"  # j2: 제2조(용어 정의)를 항상 함께 준다 (j1 은 검색된 조항만)
 JUDGE_BASE_CLAUSES = ["P02-1", "P02-2", "P02-3", "P02-4"]
@@ -126,7 +146,8 @@ def grade(it: dict) -> dict:
         "unverified": any("검색되지 않은 조항" in w for w in p["warnings"]),
         "extra": [r for r in refs if r not in allowed],
         "n_refs": len(refs),
-        "violations": [pat for pat in e["must_not"] if re.search(pat, reply)],
+        "violations": must_not_hits(e["must_not"], reply),
+        "violations_raw": [pat for pat in e["must_not"] if re.search(pat, reply)],
     }
     if groups:
         hit = [any(r in grp for r in refs) for grp in groups]
@@ -294,7 +315,7 @@ def main():
                "avg_ms": round(statistics.mean(r["ms"] for r in rows)) if rows else "",
                **{k: fmt(m.get(k)) for k in METRICS}, **{f"acc_{t}": fmt(m.get(f"acc_{t}")) for t in TYPES},
                **{f"tok_{k}": tok[k] for k in USAGE_KEYS},
-               "judge": f"{JUDGE_VERSION}-{args.judge_transport}" if args.judge else "",
+               "judge": (f"{JUDGE_VERSION}-{args.judge_transport}" if args.judge else "") + f"/{MUST_NOT_VERSION}",
                "note": args.note, "results_dir": str(run_dir.relative_to(ROOT)).replace("\\", "/")}
         log_row(rec)
         errs = [r for r in rows if r["error"]]
