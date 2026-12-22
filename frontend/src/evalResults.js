@@ -4,10 +4,10 @@
 
 export const EVAL_META = {
   model: "claude-haiku-5-5",
-  updated: "2026-12-11",
+  updated: "2026-12-22",
 };
 
-// 첫 줄 수치 카드: 현재 서비스 버전의 holdout 점수 (처리안은 holdout 미실행이라 dev)
+// 첫 줄 수치 카드: 현재 서비스 버전의 holdout 점수
 export const HEADLINES = [
   { key: "cls", label: "문의 분류", metric: "정확도", value: 97.3, split: "holdout 100건",
     sub: "eval 300건 98.7%", from: { label: "이전 v5", value: 94.0 } },
@@ -17,8 +17,8 @@ export const HEADLINES = [
     sub: "eval 200건 84.5% · 합계 오차 0.29점", from: { label: "v3", value: 66.0 } },
   { key: "policy", label: "이용정책 검색", metric: "정답 조항 1위", value: 87.5, split: "holdout 40건",
     sub: "dev 100건 89.0%", from: { label: "FDE 구성", value: 75.0 } },
-  { key: "answer", label: "처리안 정책 판정", metric: "판정 정확도", value: 87.8, split: "dev 100건 · 2회",
-    sub: "holdout 검증 전 (진행 중)", from: { label: "도구 없음 A0", value: 36.0 }, pending: true },
+  { key: "answer", label: "처리안 정책 판정", metric: "판정 정확도", value: 85.0, split: "holdout 40건",
+    sub: "eval 100건 87.5% · 필요한 조항 인용 94.3%", from: { label: "A8", value: 78.3 } },
 ];
 
 // 과제별 개선 과정. current = 현재 서비스 버전. runs = 반복 횟수(표기 안 하면 3회 평균)
@@ -63,17 +63,17 @@ export const PROGRESS = [
     note: "정답 조항이 1위로 나오거나, 관련 조항이 없는 문항에서 \"관련 조항 없음\"을 낸 비율. 검색 1건 약 1.7초.",
   },
   {
-    key: "answer", title: "처리안 정책 판정 (진행 중)", metric: "판정 정확도 (%)", split: "dev 100건, Claude Code 경로",
+    key: "answer", title: "처리안 정책 판정", metric: "판정 정확도 (%)", split: "eval 100건, Claude Code 경로",
     rows: [
       { label: "A0 정책 도구 없음", value: 36.0, runs: 1 },
       { label: "A2 정책 사전 주입", value: 47.0, runs: 1 },
       { label: "A1 정책 검색 도구", value: 51.0, runs: 1 },
       { label: "A5 + 수령일·검수 규칙", value: 68.7, runs: 1 },
       { label: "A7 + 근거·범위 규칙", value: 74.0, runs: 1 },
-      { label: "A8 + 안내 규칙", value: 82.0, runs: 1 },
-      { label: "A9 + 반품 제한 조항 확인", value: 87.8, runs: 2, current: true },
+      { label: "A8 + 안내 규칙", value: 81.3 },
+      { label: "v3 = A9 + 반품 제한 조항 확인 (현재)", value: 87.5, current: true },
     ],
-    note: "검색되지 않은 조항 인용 0%(모든 변형). holdout 40건 검증은 아직 실행하지 않아 dev 점수만 표시합니다.",
+    note: "holdout 40건 3회 평균: A8 78.3% → A9 85.0%(eval과 개선 폭 비슷). 검색되지 않은 조항 인용 0%(모든 변형). A9는 근거 없는 단정이 조금 늘어 다음 개선 대상.",
   },
 ];
 
@@ -94,6 +94,6 @@ export const DATASETS = [
 export const CAVEATS = [
   "분류 holdout_v3는 eval 오답 유형을 안 뒤 작성해 경계 사례에 치우쳐 있어, 개선 폭이 크게 잡혔을 수 있습니다.",
   "채점 holdout_v2는 v4·v5 두 번의 선택에 쓰였습니다. 채점을 다시 튜닝하면 새 holdout을 먼저 만듭니다.",
-  "처리안 A0~A8은 1회, A9는 2회 실행 값입니다. 3회 평균과 holdout 검증이 남아 있습니다.",
+  "처리안 A0~A7은 1회 실행 값이고, A8·A9는 3회 평균입니다. 처리안 holdout은 A8·A9 선택에 한 번 쓰였습니다.",
   "채점·추출·처리안은 Claude Code 헤드리스 경로 결과라 같은 경로 결과끼리만 비교합니다.",
 ];

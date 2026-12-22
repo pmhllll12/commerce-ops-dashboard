@@ -170,7 +170,7 @@ API 키가 없거나 LLM 호출이 실패·거절되면 규칙 기반 분석기�
 - **두 단계 호출** (`llm._answer_claude`)
   1. 도구를 자유롭게 호출하며 주문과 정책을 조회합니다. 라운드는 최대 6회이고, 넘으면 오류로 처리합니다.
   2. 조회가 끝나면 `tool_choice: none`과 JSON 스키마로 최종 처리안을 받습니다. 처음부터 스키마를 강제하면 모델이 도구를 건너뛰기 때문입니다.
-- **출력** (`ANSWER_PROMPT` v2): `order_id`, `order_summary`, `policy_check`, `policy_refs`(근거 조항 ID), `actions`, `needs_human_review`, `customer_reply`
+- **출력** (`ANSWER_PROMPT` v3): `order_id`, `order_summary`, `policy_check`, `policy_refs`(근거 조항 ID), `actions`, `needs_human_review`, `customer_reply`
 - **인용 검증** (`llm.verify_policy_refs`, 코드)
   - `policy_refs`에 이번 대화에서 `search_policy`가 실제로 돌려주지 않은 조항이 있으면 `needs_human_review`를 true로 바꾸고 경고를 남깁니다.
   - 정책 관련 분류(배송, 취소·환불, 교환·반품, 불량·파손, 결제·쿠폰)인데 정책 검색 없이 처리안을 만들었으면 경고를 남깁니다.
@@ -314,7 +314,19 @@ Agent 채팅의 조회 도구를 [MCP](https://modelcontextprotocol.io) 서버(S
 - 임계값은 dev에서 탐색하고 holdout에는 고정값으로 한 번만 적용했습니다.
 - 고객 원문을 그대로 질의로 넣으면 정확도가 떨어집니다(예: "어제 받은 니트 반품"에서 기간 조항을 놓침). 그래서 도구 설명에서 쟁점을 짧은 질의로 쓰게 합니다.
 
-**처리안**: 평가 스크립트와 비교 변형만 준비되어 있고 아직 실행하지 않았습니다(아래 참고).
+**처리안** (판정 정확도: 처리안의 정책 판정이 정답 판정과 같은 비율. Claude Code 헤드리스 경로, 심사 j2)
+
+| 버전 | eval (100) | holdout (40) | 필요한 조항 인용 (eval / holdout) | 근거 없는 단정 (eval / holdout) |
+|---|---|---|---|---|
+| v2 = A1 정책 검색 도구 (이전 서비스) | 0.51 (1회) | - | 0.89 | 0.12 (심사 j1) |
+| A8 + 수령일·검수·근거·안내 규칙 | 0.813 | 0.783 | 0.859 / 0.857 | 0.100 / 0.133 |
+| **v3 = A9 + 반품 제한 조항 확인 (현재 서비스)** | **0.875** | **0.850** | **0.910 / 0.943** | 0.125 / 0.192 |
+
+- A8·A9는 3회 평균입니다. eval에서 +6.2%p, holdout에서 +6.7%p로 개선 폭이 비슷해 과적합 징후는 보이지 않았습니다.
+- A9는 불량(0.58 → 0.91)·반품 불가 상품(0.87 → 1.00)·복합 요청(0.58 → 0.75)에서 크게 좋아졌습니다.
+- 대신 근거 없는 단정과 고객 답변 금지 표현 위반이 A8보다 조금 늘었습니다(금지 표현 eval 0.20 → 0.33, 문항 수가 적어 한 문항 차이로도 크게 움직임). 다음 개선 대상입니다.
+- 검색되지 않은 조항을 인용한 비율은 모든 변형에서 0%였습니다.
+- holdout 40건은 A8·A9 선택에 한 번 쓰였습니다. 처리안을 다시 튜닝하면 새 holdout을 먼저 만듭니다.
 
 ### 규칙 기반 대체 분석기 (API 키가 없거나 호출이 실패할 때)
 
@@ -354,9 +366,10 @@ backend\.venv\Scripts\python eval\cls_eval.py --analyzer rules
 backend\.venv\Scripts\python eval\policy_retrieval_eval.py --methods rerank --sweep --version r3 --note "..."
 backend\.venv\Scripts\python eval\policy_retrieval_eval.py --data eval/data/policy_retrieval_holdout.jsonl --methods rerank --th rerank=0.002 --version holdout-r3 --note "..."
 
-# 처리안 (API 경로만 지원. --judge는 처리안이 검색되지 않은 정책을 단정했는지 haiku로 심사)
-backend\.venv\Scripts\python eval\answer_eval.py --variant A1 --limit 5 --version smoke-A1 --note "스모크"
-backend\.venv\Scripts\python eval\answer_eval.py --variant A1 --runs 3 --judge --version A1 --note "..."
+# 처리안 (--judge는 처리안이 검색되지 않은 정책을 단정했는지 haiku로 심사. A9 = 현재 서비스 v3)
+backend\.venv\Scripts\python eval\answer_eval.py --transport cli --variant A9 --limit 5 --version smoke-A9 --note "스모크"
+backend\.venv\Scripts\python eval\answer_eval.py --transport cli --variant A9 --runs 3 --judge --version A9 --note "..."
+backend\.venv\Scripts\python eval\answer_eval.py --transport cli --variant A9 --data eval/data/commerce_answer_holdout.jsonl --runs 3 --judge --version A9-holdout --note "..."
 ```
 
 - 분류·채점 옵션: `--data`, `--limit`, `--workers`(기본 6), `--version`, `--note`, `--analyzer llm|rules`, `--transport api|cli`, `--variant`
@@ -366,17 +379,23 @@ backend\.venv\Scripts\python eval\answer_eval.py --variant A1 --runs 3 --judge -
   - 처리안: `eval/results/answer_experiments.csv`
 - 평가 실행은 API 비용이 듭니다. 전체 실행 전에 `--limit 5`로 먼저 확인하세요.
 
-### 처리안 평가 (준비됨, 미실행)
+### 처리안 평가
 
-같은 평가셋에서 정책을 주는 방식 세 가지를 비교합니다 (`eval/answer_variants.py`). 서비스 코드(`llm._answer_claude`)를 그대로 쓰고 프롬프트·스키마·도구만 바꿉니다.
+같은 평가셋에서 정책을 주는 방식과 프롬프트 규칙을 단계별로 비교했습니다 (`eval/answer_variants.py`). 서비스 코드(`llm._answer_claude`)를 그대로 쓰고 프롬프트·스키마·도구만 바꿉니다.
 
 | 변형 | 구성 |
 |---|---|
 | A0 도구 없음 | 처리안 v1 프롬프트(정책 근거 없음) + 주문 도구만 |
-| A1 검색 도구 (현재 서비스) | 처리안 v2 + 주문 도구 + `search_policy` |
+| A1 검색 도구 | 처리안 v2 + 주문 도구 + `search_policy` |
 | A2 사전 주입 | 정책 관련 분류면 코드가 고객 원문으로 미리 검색해 `<policy>` 블록으로 넣음 + 주문 도구만 |
+| A3 / A4 | A1 / A2 + 고객이 말한 수령 시점으로 기간 판정 |
+| A5 | A3 + 검수는 처리 절차일 뿐 보류 사유가 아님 |
+| A6 | A5 + 검색한 조항 밖의 절차·조건을 덧붙이지 않음 |
+| A7 | A6 + 수령일 보류는 단순변심 기간 판정에만, 판단에 쓴 조항은 빠짐없이 인용 |
+| A8 | A7 + 정책 내용만 묻는 문의는 반품 가능 여부를 따지지 않음, 불량은 "접수 가능"까지만 |
+| **A9 (현재 서비스 v3)** | A8 + "가능" 판정 전에 반품 제한·고객 과실·상품군 조항 확인 |
 
-- 세 변형 모두 평가용 판정 필드 `policy_decision`(가능/불가/확인 필요/안내/조항 없음/해당 없음)을 붙여 정답 판정과 비교합니다.
+- 모든 변형에 평가용 판정 필드 `policy_decision`(가능/불가/확인 필요/안내/조항 없음/해당 없음)을 붙여 정답 판정과 비교합니다.
 - 주요 지표
   - `decision_acc`: 판정 정확도
   - `ref_recall`, `ref_all`, `extra_ref`: 필요한 조항을 인용했는지, 불필요한 조항을 인용했는지
@@ -386,7 +405,8 @@ backend\.venv\Scripts\python eval\answer_eval.py --variant A1 --runs 3 --judge -
   - `review_rate`: 상담원 확인 대상으로 표시한 비율
   - `unsupported`(`--judge`): 검색된 조항에 없는 정책 내용을 단정한 비율
 - 주문은 평가 전용 DB(`eval/results/answer_eval.db`)에 넣고, 분류는 정답으로 고정합니다.
-- 처리안은 function calling이라 API 경로만 지원합니다. 현재 API 크레딧 부족으로 스모크 테스트가 실패한 상태라 결과가 없습니다.
+- 결과(eval A0 0.36 · A2 0.47 · A1 0.51 · A5 0.69 · A6 0.72 · A7 0.74, 각 1회)는 정책 검색 도구가 사전 주입보다 낫고, 수령일·검수·제한 조항 규칙이 단계마다 판정 정확도를 올렸음을 보여 줍니다. 서비스 프롬프트와 A9가 같은지는 `answer_variants.py`의 assert로 확인합니다.
+- `--transport cli`를 주면 처리안 function calling과 심사 모두 API 크레딧 대신 구독 플랜(`claude -p`)으로 실행합니다. 위 결과는 모두 이 경로입니다.
 
 ## 구조
 

@@ -1,14 +1,14 @@
 """처리안 변형 (Phase 3 비교). 서비스 코드(llm._answer_claude)를 그대로 쓰고 프롬프트·스키마·도구만 바꾼다.
 
 A0 도구 없음   : 처리안 v1 프롬프트(정책 DB 없음) + 주문 도구만
-A1 검색 도구   : 처리안 v2(서비스) + 주문 도구 + search_policy
+A1 검색 도구   : 처리안 v2 + 주문 도구 + search_policy
 A3 수령일 규칙 : A1 + 수령 시점 규칙(고객이 말한 수령 시점으로 판정, 말하지 않았으면 확인 필요)
 A4 수령일 규칙 : A2 + 같은 규칙
 A5 검수 규칙   : A3 + 검수는 처리 절차일 뿐 보류 사유가 아님(라벨 관례 3·6)
 A6 근거 규칙   : A5 + 검색한 조항 밖의 절차·조건을 덧붙이지 않음(A5에서 늘어난 근거 없는 단정 줄이기)
 A7 범위 조정   : A6 + 수령일 보류는 단순변심 7일 판정에만, 판단에 쓴 조항은 빠짐없이 인용
 A8 안내 규칙   : A7 + 정책 내용만 묻는 문의는 반품 가능 여부를 따지지 않음, 불량은 "접수 가능"까지만
-A9 제한 규칙   : A8 + 가능 판정 전에 반품 제한·고객 과실·상품군 조항 확인
+A9 제한 규칙   : A8 + 가능 판정 전에 반품 제한·고객 과실·상품군 조항 확인 (= 서비스 처리안 v3, 2026-12-22)
 A2 사전 주입   : 정책 관련 분류면 코드가 고객 글로 미리 검색해 <policy> 블록으로 넣음 + 주문 도구만
 
 세 변형 모두 같은 판정 필드(policy_decision, 평가용)를 스키마와 프롬프트 끝에 붙인다.
@@ -16,7 +16,7 @@ A2 사전 주입   : 정책 관련 분류면 코드가 고객 글로 미리 검�
 import copy
 
 from app import llm, policy_search, shop
-from app.prompts import ANSWER_PROMPT, ANSWER_PROMPT_V1, ANSWER_SCHEMA, ANSWER_SCHEMA_V1
+from app.prompts import ANSWER_PROMPT, ANSWER_PROMPT_V1, ANSWER_PROMPT_V2, ANSWER_SCHEMA, ANSWER_SCHEMA_V1
 
 DECISIONS = ["가능", "불가", "확인 필요", "안내", "조항 없음", "해당 없음"]
 
@@ -124,7 +124,7 @@ def with_limit_rule(p: str) -> str:
 
 
 def _preinject_prompt() -> str:
-    p = ANSWER_PROMPT
+    p = ANSWER_PROMPT_V2
     rep = [
         ("| 취소·반품·교환·환불·불량·배송 지연·쿠폰·적립금처럼 기간·조건·비용 판단이 필요하다 | 주문 조회 뒤 `search_policy`로 이용정책 조항을 검색한다. "
          "쟁점(기간, 배송비, 환불 시점 등)이 여럿이면 쟁점마다 짧은 질의로 따로 검색한다 |\n"
@@ -148,30 +148,31 @@ def _preinject_prompt() -> str:
 VARIANTS = {
     "A0": {"desc": "도구 없음(v1 프롬프트, 주문 도구만)", "prompt": ANSWER_PROMPT_V1, "schema": ANSWER_SCHEMA_V1,
            "tools": shop.ORDER_TOOLS, "preinject": False},
-    "A1": {"desc": "search_policy 도구(v2 서비스 프롬프트)", "prompt": ANSWER_PROMPT, "schema": ANSWER_SCHEMA,
+    "A1": {"desc": "search_policy 도구(v2 프롬프트)", "prompt": ANSWER_PROMPT_V2, "schema": ANSWER_SCHEMA,
            "tools": shop.TOOLS, "preinject": False},
     "A2": {"desc": "사전 주입(고객 글로 코드가 미리 검색)", "prompt": _preinject_prompt(), "schema": ANSWER_SCHEMA,
            "tools": shop.ORDER_TOOLS, "preinject": True},
-    "A3": {"desc": "A1 + 수령 시점 규칙", "prompt": with_receipt_rule(ANSWER_PROMPT), "schema": ANSWER_SCHEMA,
+    "A3": {"desc": "A1 + 수령 시점 규칙", "prompt": with_receipt_rule(ANSWER_PROMPT_V2), "schema": ANSWER_SCHEMA,
            "tools": shop.TOOLS, "preinject": False},
-    "A5": {"desc": "A3 + 검수 규칙", "prompt": with_inspect_rule(with_receipt_rule(ANSWER_PROMPT)),
+    "A5": {"desc": "A3 + 검수 규칙", "prompt": with_inspect_rule(with_receipt_rule(ANSWER_PROMPT_V2)),
            "schema": ANSWER_SCHEMA, "tools": shop.TOOLS, "preinject": False},
-    "A6": {"desc": "A5 + 근거 규칙", "prompt": with_ground_rule(with_inspect_rule(with_receipt_rule(ANSWER_PROMPT))),
+    "A6": {"desc": "A5 + 근거 규칙", "prompt": with_ground_rule(with_inspect_rule(with_receipt_rule(ANSWER_PROMPT_V2))),
            "schema": ANSWER_SCHEMA, "tools": shop.TOOLS, "preinject": False},
     "A7": {"desc": "A6 + 수령일 보류 범위·인용 규칙",
-           "prompt": with_scope_rule(with_ground_rule(with_inspect_rule(with_receipt_rule(ANSWER_PROMPT)))),
+           "prompt": with_scope_rule(with_ground_rule(with_inspect_rule(with_receipt_rule(ANSWER_PROMPT_V2)))),
            "schema": ANSWER_SCHEMA, "tools": shop.TOOLS, "preinject": False},
     "A8": {"desc": "A7 + 안내 규칙·불량 접수 표현",
            "prompt": with_info_rule(with_scope_rule(with_ground_rule(with_inspect_rule(
-               with_receipt_rule(ANSWER_PROMPT))))),
+               with_receipt_rule(ANSWER_PROMPT_V2))))),
            "schema": ANSWER_SCHEMA, "tools": shop.TOOLS, "preinject": False},
     "A9": {"desc": "A8 + 반품 제한 조항 확인 규칙",
            "prompt": with_limit_rule(with_info_rule(with_scope_rule(with_ground_rule(with_inspect_rule(
-               with_receipt_rule(ANSWER_PROMPT)))))),
+               with_receipt_rule(ANSWER_PROMPT_V2)))))),
            "schema": ANSWER_SCHEMA, "tools": shop.TOOLS, "preinject": False},
     "A4": {"desc": "A2 + 수령 시점 규칙", "prompt": with_receipt_rule(_preinject_prompt()), "schema": ANSWER_SCHEMA,
            "tools": shop.ORDER_TOOLS, "preinject": True},
 }
+assert VARIANTS["A9"]["prompt"] == ANSWER_PROMPT, "서비스 처리안 v3와 A9 프롬프트가 다릅니다"
 
 
 def policy_block(content: str, category: str) -> tuple[str, dict | None]:
