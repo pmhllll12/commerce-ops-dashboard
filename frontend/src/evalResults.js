@@ -17,8 +17,8 @@ export const HEADLINES = [
     sub: "eval 200건 84.5% · 합계 오차 0.29점", from: { label: "v3", value: 66.0 } },
   { key: "policy", label: "이용정책 검색", metric: "정답 조항 1위", value: 87.5, split: "holdout 40건",
     sub: "dev 100건 89.0%", from: { label: "FDE 구성", value: 75.0 } },
-  { key: "answer", label: "처리안 정책 판정", metric: "판정 정확도", value: 85.0, split: "holdout 40건",
-    sub: "eval 100건 87.5% · 필요한 조항 인용 94.3%", from: { label: "A8", value: 78.3 } },
+  { key: "answer", label: "처리안 정책 판정", metric: "판정 정확도", value: 97.5, split: "holdout_v2 40건",
+    sub: "eval 100건 93.0% · 근거 없는 단정 9.2%", from: { label: "이전 v3", value: 91.7 } },
 ];
 
 // 과제별 개선 과정. current = 현재 서비스 버전. runs = 반복 횟수(표기 안 하면 3회 평균)
@@ -63,17 +63,20 @@ export const PROGRESS = [
     note: "정답 조항이 1위로 나오거나, 관련 조항이 없는 문항에서 \"관련 조항 없음\"을 낸 비율. 검색 1건 약 1.7초.",
   },
   {
-    key: "answer", title: "처리안 정책 판정", metric: "판정 정확도 (%)", split: "eval 100건, Claude Code 경로",
+    key: "answer", title: "처리안 정책 판정", metric: "판정 정확도 (%)", split: "eval 100건, Claude Code 경로 (2026-12-22 라벨)",
     rows: [
       { label: "A0 정책 도구 없음", value: 36.0, runs: 1 },
       { label: "A2 정책 사전 주입", value: 47.0, runs: 1 },
       { label: "A1 정책 검색 도구", value: 51.0, runs: 1 },
       { label: "A5 + 수령일·검수 규칙", value: 68.7, runs: 1 },
       { label: "A7 + 근거·범위 규칙", value: 74.0, runs: 1 },
-      { label: "A8 + 안내 규칙", value: 81.3 },
-      { label: "v3 = A9 + 반품 제한 조항 확인 (현재)", value: 87.5, current: true },
+      { label: "A8 + 안내 규칙", value: 83.7 },
+      { label: "v3 = A9 + 반품 제한 조항 확인", value: 89.2 },
+      { label: "A10 + 근거·표현 규칙", value: 91.0 },
+      { label: "A11 + 판정 범위 규칙", value: 91.0 },
+      { label: "v4 = A12 + 지시문 조건·전자제품 보정 (현재)", value: 93.0, current: true },
     ],
-    note: "holdout 40건 3회 평균: A8 78.3% → A9 85.0%(eval과 개선 폭 비슷). 검색되지 않은 조항 인용 0%(모든 변형). A9는 근거 없는 단정이 조금 늘어 다음 개선 대상.",
+    note: "holdout_v2 40건 3회 평균: A9 91.7% → A12 97.5%. 근거 없는 단정 eval 12.5% → 6.3%. 검색되지 않은 조항 인용 0%(모든 변형).",
   },
 ];
 
@@ -94,6 +97,6 @@ export const DATASETS = [
 export const CAVEATS = [
   "분류 holdout_v3는 eval 오답 유형을 안 뒤 작성해 경계 사례에 치우쳐 있어, 개선 폭이 크게 잡혔을 수 있습니다.",
   "채점 holdout_v2는 v4·v5 두 번의 선택에 쓰였습니다. 채점을 다시 튜닝하면 새 holdout을 먼저 만듭니다.",
-  "처리안 A0~A7은 1회 실행 값이고, A8·A9는 3회 평균입니다. 처리안 holdout은 A8·A9 선택에 한 번 쓰였습니다.",
+  "처리안 A0~A7은 1회 실행 값이고, A8~A12는 3회 평균입니다. holdout_v2는 A12 선택에 한 번 쓰였고, 기존 holdout보다 쉬운 편입니다(A9 기준 85.0% vs 91.7%).",
   "채점·추출·처리안은 Claude Code 헤드리스 경로 결과라 같은 경로 결과끼리만 비교합니다.",
 ];
