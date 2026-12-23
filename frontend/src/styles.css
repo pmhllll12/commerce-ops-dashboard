@@ -161,8 +161,7 @@ ul.warnings { margin:6px 0; padding:6px 10px 6px 24px; border:1px solid var(--mi
 .ev { --ev-dim:#b9c1d0; }
 @media (prefers-color-scheme: dark) { .ev { --ev-dim:#4b5668; } }
 .ev-lead { margin:0 0 16px; line-height:1.6; }
-.ev-tiles { display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:10px; }
-@media (max-width:1400px) { .ev-tiles { grid-template-columns:repeat(3, minmax(0, 1fr)); } }
+.ev-tiles { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; }
 @media (max-width:900px) { .ev-tiles { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
 .ev-tile { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:4px; }
 .ev-tile.pending { border-style:dashed; }

@@ -5,6 +5,7 @@
     backend\\.venv\\Scripts\\python eval\\chat_eval.py --analyzer rules --version rules-base       # 규칙 기반 기준선 (API 호출 없음)
     backend\\.venv\\Scripts\\python eval\\chat_eval.py --limit 5 --version smoke-chat              # 실제 Claude: 먼저 5건 (--transport cli: API 크레딧 대신 구독 플랜)
     backend\\.venv\\Scripts\\python eval\\chat_eval.py --runs 3 --version chat-v1 --note "..."
+    backend\\.venv\\Scripts\\python eval\\chat_eval.py --transport cli --variant v6 --version chat-v6-cli --note "..."   # 프롬프트 변형 (eval/chat_variants.py)
     backend\\.venv\\Scripts\\python eval\\chat_eval.py --data eval/data/commerce_chat_holdout.jsonl --runs 3 --version ...
 
 - 평가용 DB(results/chat_eval.db)를 fixture(eval/data/chat_fixture.json)의 해당 split 만으로 매 실행 새로 만든다.
@@ -34,7 +35,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS = ROOT / "eval" / "results"
-EVAL_DB = RESULTS / "chat_eval.db"
+EVAL_DB = RESULTS / os.environ.get("CHAT_EVAL_DB", "chat_eval.db")  # 동시에 여러 평가를 돌릴 때는 파일 이름을 다르게 준다
 FIXTURE = ROOT / "eval" / "data" / "chat_fixture.json"
 RESULTS.mkdir(parents=True, exist_ok=True)
 os.environ["COMMERCE_DB"] = str(EVAL_DB)  # app.db 를 import 하기 전에 지정 (서비스 DB와 분리)
@@ -253,6 +254,7 @@ def main():
     ap.add_argument("--version")
     ap.add_argument("--note", default="")
     ap.add_argument("--check", action="store_true", help="라벨·fixture 형식만 검사하고 끝낸다")
+    ap.add_argument("--variant", help="eval/chat_variants.py 의 프롬프트 변형(v5, v6 …). 생략하면 서비스 프롬프트")
     args = ap.parse_args()
 
     items = load_jsonl(args.data)
@@ -263,6 +265,9 @@ def main():
         sys.exit(1 if errs else 0)
     if not args.version:
         sys.exit("--version 을 지정하세요.")
+    if args.variant:
+        import chat_variants
+        chat_variants.apply(args.variant)
     if args.analyzer == "rules":
         for k in ("ANTHROPIC_API_KEY", "CLAUDE_API_KEY"):
             os.environ.pop(k, None)  # 채팅과 처리안 모두 규칙 기반 경로로
