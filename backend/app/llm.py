@@ -61,6 +61,34 @@ def api_key() -> Optional[str]:
 
 
 _client = None
+SENTIMENT_KO = {"positive": "긍정", "neutral": "중립", "negative": "부정"}
+
+# 마지막 Claude 호출이 됐는지 (화면 표시용). None=아직 모름, True=동작, False=API 오류(크레딧 부족·연결 실패 등)
+claude_active: Optional[bool] = None
+
+
+def note_result(exc: Optional[Exception]) -> None:
+    """Claude 호출 결과를 기록한다. 거절·검증 오류는 API가 응답한 것이라 '사용 불가'로 보지 않는다."""
+    global claude_active
+    if exc is None:
+        claude_active = True
+        return
+    import anthropic
+
+    if isinstance(exc, anthropic.APIError):
+        claude_active = False
+
+
+def probe() -> None:
+    """서버 시작 시 백그라운드에서 짧은 호출 1회로 Claude를 쓸 수 있는지 확인한다."""
+    if not api_key():
+        return
+    try:
+        _get_client().messages.create(model=MODEL, max_tokens=16, messages=[{"role": "user", "content": "ping"}])
+        note_result(None)
+    except Exception as exc:
+        note_result(exc)
+        print(f"[llm] Claude 사용 불가, 규칙 기반으로 동작: {type(exc).__name__}")
 
 
 def _get_client():
@@ -312,8 +340,11 @@ def analyze(text: str, kind: str, author: str = "") -> tuple[Analysis, str]:
     """(분석결과, 사용한 분석기 이름) 반환. LLM 실패·거절 시 규칙 기반으로 대체."""
     if api_key():
         try:
-            return _claude(text, kind, author), MODEL
+            result = _claude(text, kind, author)
+            note_result(None)
+            return result, MODEL
         except Exception as exc:  # 네트워크/검증/거절 시에도 서비스는 계속 동작
+            note_result(exc)
             print(f"[llm] fallback to rules: {type(exc).__name__}: {exc}")
             return _rule_based(text, kind, author), "rules(fallback)"
     return _rule_based(text, kind, author), "rules"
@@ -493,7 +524,9 @@ def answer(kind: str, text: str, author: str, a: "Analysis") -> dict:
         try:
             result, usage, calls = _answer_claude(ticket_block(kind, text, author, a))
             analyzer = MODEL
+            note_result(None)
         except Exception as exc:
+            note_result(exc)
             print(f"[llm] answer fallback to rules: {type(exc).__name__}: {exc}")
             (result, usage, calls), analyzer = _answer_rules(kind, author, a), "rules(fallback)"
     else:

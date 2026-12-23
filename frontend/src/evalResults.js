@@ -20,7 +20,7 @@ export const HEADLINES = [
   { key: "answer", label: "처리안 정책 판정", metric: "판정 정확도", value: 97.5, split: "holdout_v2 40건",
     sub: "eval 100건 93.0% · 근거 없는 단정 9.2%", from: { label: "이전 v3", value: 91.7 } },
   { key: "chat", label: "Agent 채팅", metric: "통과율", value: 94.0, split: "holdout_v2 50건",
-    sub: "eval 120건 98.6% · 이전 v5 holdout_v2 96.0%", from: { label: "규칙 기반", value: 46.0 } },
+    sub: "eval 120건 98.6% · 이전 v5 holdout_v2 96.0%", from: { label: "규칙 기반", value: 74.0 } },
 ];
 
 // 과제별 개선 과정. current = 현재 서비스 버전. runs = 반복 횟수(표기 안 하면 3회 평균)
@@ -83,7 +83,7 @@ export const PROGRESS = [
   {
     key: "chat", title: "Agent 채팅", metric: "통과율 (%)", split: "holdout_v2 50건, 2026-12-23 측정",
     rows: [
-      { label: "규칙 기반", value: 46.0, runs: 1 },
+      { label: "규칙 기반 (12-23 보완)", value: 74.0, runs: 1 },
       { label: "v5 (이전 서비스)", value: 96.0 },
       { label: "v6 + 업무 범위 규칙 보강", value: 95.3 },
       { label: "v8 업무 범위 규칙을 도구 표로 (현재)", value: 94.0, current: true },
@@ -96,7 +96,7 @@ export const RULE_FALLBACK = [
   { task: "분류", llm: "97.3%", rules: "54.3%", note: "규칙 쪽은 이전 holdout 35건" },
   { task: "정보 추출", llm: "94.3%", rules: "27.0%", note: "holdout 100건" },
   { task: "루브릭 채점", llm: "79.3%", rules: "15.0%", note: "holdout_v2 100건" },
-  { task: "Agent 채팅", llm: "94.0%", rules: "46.0%", note: "holdout_v2 50건" },
+  { task: "Agent 채팅", llm: "94.0%", rules: "74.0%", note: "holdout_v2 50건" },
 ];
 
 export const DATASETS = [
