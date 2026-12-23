@@ -12,7 +12,7 @@ import time
 from datetime import date
 from typing import Callable, Optional
 
-from . import llm, shop, web_search
+from . import chat_rules, llm, shop, web_search
 from .db import connect, row_to_item
 
 MAX_ROUNDS = 6
@@ -214,7 +214,7 @@ def execute(name: str, args: dict, answer_fn: Callable[[int], dict], changed: se
                           "actions": r.get("actions"), "needs_human_review": r.get("needs_human_review"),
                           "customer_reply": r.get("customer_reply"),
                           "policy_refs": [c["clause_id"] for c in a.get("policy_clauses") or []],
-                          "warnings": a.get("warnings")}), False, "local"
+                          "warnings": a.get("warnings"), **({"kept": True} if item.get("answer_kept") else {})}), False, "local"
     except Exception as e:  # HTTPException(404/409) 등은 모델이 읽을 수 있는 오류 문장으로
         detail = getattr(e, "detail", None) or f"{type(e).__name__}: {e}"
         return f"실행하지 못했습니다: {detail}", True, "local"
@@ -260,19 +260,7 @@ def _chat_claude(history: list[dict], context: str, answer_fn, changed: set):
 
 
 # ---------------------------------------------------------------- 규칙 기반 대체
-ITEM_RE = re.compile(r"#\s?(\d+)|(\d+)\s?번\s?문의")
-POLICY_WORDS = ("정책", "반품", "교환", "환불", "취소", "배송비", "쿠폰", "적립금", "기간", "기한", "불량", "지연")
-URGENT_WORDS = ("긴급", "우선", "급한", "P1", "P2", "먼저")
-
-
-def _fmt_order(o: dict) -> str:
-    s = (f"{o['order_id']} · {o['customer']} · {o['product']} × {o['quantity']} · {o['total']:,}원\n"
-         f"상태: {o['status']} (주문 {o['ordered_at']}, {o['days_since_order']}일 경과"
-         f"{', 출고 전' if o['pre_shipment'] else ''})")
-    return s + (f"\n운송장: {o['tracking']}" if o.get("tracking") else "")
-
-
-def _chat_rules(text: str, context_item_id: Optional[int], answer_fn, changed: set):
+def _chat_rules(history: list[dict], context_item_id: Optional[int], answer_fn, changed: set):
     calls = []
 
     def call(name, args):
@@ -280,50 +268,7 @@ def _chat_rules(text: str, context_item_id: Optional[int], answer_fn, changed: s
         calls.append({"round": 1, "name": name, "input": args, "is_error": err, "tool_source": source})
         return r, err
 
-    m = llm.ORDER_ID_RE.search(text)
-    if m:
-        oid = f"ORD-{m.group(1)}"
-        r, err = call("get_order", {"order_id": oid})
-        return (r if err else _fmt_order(json.loads(r))), calls
-
-    im = ITEM_RE.search(text)
-    item_id = int(im.group(1) or im.group(2)) if im else (
-        context_item_id if any(w in text for w in ("이 문의", "이 건", "지금 보는", "이거")) else None)
-    if item_id and ("처리안" in text or "답변" in text or "초안" in text):
-        r, err = call("create_answer_draft", {"item_id": item_id})
-        if err:
-            return r, calls
-        d = json.loads(r)
-        acts = "\n".join(f"{i}. {a}" for i, a in enumerate(d.get("actions") or [], 1))
-        return f"#{item_id} 처리안을 만들었습니다 (상담원 확인 필요).\n{d.get('policy_check')}\n{acts}", calls
-    if item_id:
-        r, err = call("get_item", {"item_id": item_id})
-        if err:
-            return r, calls
-        it = json.loads(r)
-        reply = (f"#{it['id']} {it['kind']} · {it['customer']} · {it['category']} · {it['priority'] or '-'} · {it['status']}\n"
-                 f"요약: {it['summary']}")
-        if it.get("order"):
-            reply += "\n\n연결된 주문\n" + _fmt_order(it["order"])
-        return reply, calls
-
-    if any(w in text for w in URGENT_WORDS):
-        r, _ = call("list_items", {"urgent_only": True, "limit": 5})
-        if r.startswith("조건에"):
-            return "미해결 긴급(P1·P2) 문의가 없습니다.", calls
-        rows = json.loads(r)
-        return "미해결 긴급 문의입니다.\n" + "\n".join(
-            f"#{x['id']} {x['priority']} · {x['customer']} · {x['summary']}" for x in rows), calls
-
-    if any(w in text for w in POLICY_WORDS):
-        r, err = call("search_policy", {"query": text[:100]})
-        if err or not r.startswith("["):
-            return (r if err else "관련 정책 조항을 찾지 못했습니다."), calls
-        top = json.loads(r)[0]
-        return f"가장 관련 있는 조항입니다 ({top['clause_id']} {top['title']}).\n{top['text']}", calls
-
-    return ("지금은 간단한 조회만 할 수 있습니다. 예: \"ORD-10001 조회\", \"#4 문의\", "
-            "\"긴급 문의 알려줘\", \"단순변심 반품 기간\", \"#4 처리안 만들어줘\""), calls
+    return chat_rules.reply(history[-1]["content"], history, context_item_id, call), calls
 
 
 # ---------------------------------------------------------------- 진입점
@@ -340,11 +285,13 @@ def chat(history: list[dict], context_item_id: Optional[int], user_name: str,
         try:
             reply, calls, usage = _chat_claude(history, _context_block(context_item_id, user_name), answer_fn, changed)
             analyzer = llm.MODEL
+            llm.note_result(None)
         except Exception as exc:
+            llm.note_result(exc)
             print(f"[agent] fallback to rules: {type(exc).__name__}: {exc}")
-            (reply, calls), analyzer = _chat_rules(history[-1]["content"], context_item_id, answer_fn, changed), "rules(fallback)"
+            (reply, calls), analyzer = _chat_rules(history, context_item_id, answer_fn, changed), "rules(fallback)"
     else:
-        (reply, calls), analyzer = _chat_rules(history[-1]["content"], context_item_id, answer_fn, changed), "rules"
+        (reply, calls), analyzer = _chat_rules(history, context_item_id, answer_fn, changed), "rules"
     sources = sorted({c["tool_source"] for c in calls if c["name"] in READ_TOOLS})
     tool_source = sources[0] if len(sources) == 1 else ("+".join(sources) if sources else None)
     return {"reply": reply, "tool_calls": calls, "analyzer": analyzer, "tool_source": tool_source, "usage": usage,

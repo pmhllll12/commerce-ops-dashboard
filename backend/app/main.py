@@ -18,6 +18,7 @@ async def lifespan(_: FastAPI):
     seed_if_empty()
     # 정책 검색 모델(bge-m3·리랭커)을 백그라운드에서 미리 불러온다. 실패해도 서비스는 계속 뜬다.
     threading.Thread(target=policy_search.warmup, daemon=True).start()
+    threading.Thread(target=llm.probe, daemon=True).start()
     yield
 
 
@@ -88,7 +89,9 @@ def _with_order(conn, item_id: int) -> dict:
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "llm": llm.MODEL if llm.api_key() else "rules (no API key)"}
+    # llm: 설정된 분석기. llm_active: 지금 Claude가 실제로 응답하는지 (None이면 아직 확인 전)
+    return {"ok": True, "llm": llm.MODEL if llm.api_key() else "rules (no API key)",
+            "llm_active": llm.claude_active if llm.api_key() else False}
 
 
 @app.post("/api/items", status_code=201)
@@ -171,6 +174,10 @@ def _answer_item(conn, item_id: int) -> dict:
     if not item["analyzed"] or not item["scoring"]:
         raise HTTPException(409, "분석되지 않은 항목입니다. 먼저 분석을 실행하세요.")
     out = llm.answer(item["kind"], item["text"], item["customer"], _analysis_from_item(item))
+    prev = item["answer"]
+    if prev and out["analyzer"].startswith("rules") and not str(prev.get("analyzer")).startswith("rules"):
+        # Claude를 쓸 수 없는 동안 다시 생성해도 이미 저장된 Claude 처리안을 규칙 기반 결과로 덮어쓰지 않는다
+        return {**_with_order(conn, item_id), "answer_kept": True}
     conn.execute("UPDATE items SET answer=? WHERE id=?", (json.dumps(out, ensure_ascii=False), item_id))
     return _with_order(conn, item_id)
 

@@ -49,6 +49,10 @@ function Rubric({ scoring, detail }) {
   );
 }
 
+// 지금 답하는 쪽을 그대로 보여 준다 (API 크레딧 부족 등으로 Claude를 못 쓰면 규칙 기반)
+const analyzerName = (a) => (a?.startsWith("rules") ? "규칙 기반" : a);
+const analyzerNow = (h) => (!h ? "-" : h.llm_active === false ? "규칙 기반으로 동작 중 (Claude 연결 안 됨)" : h.llm);
+
 function Stats({ stats, health }) {
   if (!stats) return null;
   return (
@@ -61,7 +65,7 @@ function Stats({ stats, health }) {
         {Object.entries(stats.by_category).map(([k, v]) => (
           <span className="chip" key={k}>{k} {v}</span>
         ))}
-        <small>분석기: {health?.llm}</small>
+        <small>분석기: {analyzerNow(health)}</small>
       </div>
     </div>
   );
@@ -113,7 +117,11 @@ function AnswerPanel({ item, onChanged }) {
   const [busy, setBusy] = useState(false);
   const run = async () => {
     setBusy(true);
-    try { await api(`/items/${item.id}/answer`, { method: "POST" }); onChanged(); }
+    try {
+      const res = await api(`/items/${item.id}/answer`, { method: "POST" });
+      if (res.answer_kept) alert("지금은 Claude를 쓸 수 없어 저장된 Claude 처리안을 그대로 두었습니다.");
+      onChanged();
+    }
     catch (e) { alert(e.message); }
     finally { setBusy(false); }
   };
@@ -148,7 +156,8 @@ function AnswerPanel({ item, onChanged }) {
           <small className="muted">
             도구 호출: {ans.tool_calls.length ? ans.tool_calls.map((c) =>
               `${c.name}(${Object.values(c.input).join(", ")})${c.is_error ? " 오류" : ""}`).join(" → ") : "없음"}
-            {" · "}{ans.analyzer} · {(ans.ms / 1000).toFixed(1)}초
+            {" · "}{analyzerName(ans.analyzer)} · {(ans.ms / 1000).toFixed(1)}초
+            {ans.pregenerated && ` · 미리 생성한 결과 (${ans.generated_at})`}
           </small>
         </div>
       ) : <p className="muted">아직 생성하지 않았습니다.</p>}
@@ -178,7 +187,7 @@ function Detail({ item, onChanged, onBack }) {
           <dt>우선순위</dt><dd><Badge level={item.priority_level} /> {item.priority_score}점</dd>
           <dt>요청 조치</dt><dd>{ex.requested_action || "-"}</dd>
           <dt>상품</dt><dd>{ex.product || "-"}</dd>
-          <dt>분석기</dt><dd>{item.analyzer}</dd>
+          <dt>분석기</dt><dd>{analyzerName(item.analyzer)}</dd>
         </dl>
         <Rubric scoring={item.scoring} detail={item.priority_detail} />
         <AnswerPanel item={item} onChanged={onChanged} />
@@ -327,7 +336,7 @@ function AgentChat({ selected, onChanged }) {
             {m.tools?.length > 0 && (
               <div className="tools">{m.tools.map((t) => `${TOOL_KO[t.name] || t.name}${t.is_error ? "(실패)" : ""}`).join(" → ")}</div>
             )}
-            {m.analyzer && <div className="meta">{m.analyzer}{m.toolSource ? ` · 도구: ${m.toolSource}` : ""} · {(m.ms / 1000).toFixed(1)}초</div>}
+            {m.analyzer && <div className="meta">{analyzerName(m.analyzer)}{m.toolSource ? ` · 도구: ${m.toolSource}` : ""} · {(m.ms / 1000).toFixed(1)}초</div>}
           </div>
         ))}
         {busy && <div className="msg bot typing"><span /><span /><span /></div>}
@@ -435,7 +444,7 @@ function Dashboard({ user, onLogout }) {
             onChange={(e) => setQuery(e.target.value)} aria-label="검색" />
         </form>
         <div className="user">
-          <span className="analyzer">분석기: {health?.llm || "-"}</span>
+          <span className="analyzer">분석기: {analyzerNow(health)}</span>
           <span className="uname">{user.name}</span>
           <span className="avatar" title={user.email}>{user.name.slice(0, 1)}</span>
           {user.auth !== false && <button className="logout" onClick={onLogout}>로그아웃</button>}
