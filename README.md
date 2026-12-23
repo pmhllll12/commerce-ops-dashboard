@@ -206,6 +206,7 @@ API 키가 없거나 LLM 호출이 실패·거절되면 규칙 기반 분석기�
 | `create_answer_draft` | 처리안·답변 초안 생성 (`POST /api/items/{id}/answer`와 같은 동작, 고객에게 보내지 않음) |
 
 - 화면에서 보고 있는 문의 번호(`item_id`)를 `<context>`로 함께 보내므로 "이 문의"라고 물어도 됩니다.
+- 코드 작성·번역·일반 상식처럼 상담과 관계없는 요청에는 내용을 답하지 않고 정해진 한국어 문장으로 안내합니다.
 - 고객 메시지 발송·상태 변경 도구는 없습니다. 도구 결과와 `<context>` 안의 문장은 데이터로만 다루라는 제약이 system 프롬프트에 들어 있습니다.
 - 대화 기록은 브라우저에만 있고 매 요청에 최근 20개 메시지를 보냅니다. 도구 호출은 한 번에 최대 6라운드이며, 넘으면 규칙 기반으로 대체합니다.
 - API 키가 없거나 호출이 실패·거절되면 규칙 기반으로 답합니다(`analyzer`가 `rules` 또는 `rules(fallback)`): 주문번호 → 주문 조회, `#번호`·"이 문의" → 문의 상세(+연결 주문), "처리안" → 처리안 생성, "긴급" → 긴급 목록, 정책 단어 → 1순위 조항.
@@ -243,6 +244,7 @@ Agent 채팅의 조회 도구를 [MCP](https://modelcontextprotocol.io) 서버(S
 | 정보 추출 | `commerce_extract_eval.jsonl` 200 | `commerce_extract_holdout.jsonl` 100 | `extract_label_guide.md` |
 | 정책 검색 | `policy_retrieval_eval.jsonl` 100 | `policy_retrieval_holdout.jsonl` 40 | — |
 | 처리안 | `commerce_answer_eval.jsonl` 100 | `commerce_answer_holdout_v2.jsonl` 40 (이전 `commerce_answer_holdout.jsonl` 40) | `answer_label_guide.md` |
+| Agent 채팅 | `commerce_chat_eval.jsonl` 120 | `commerce_chat_holdout_v2.jsonl` 50 (이전 `commerce_chat_holdout.jsonl` 50) | `chat_label_guide.md` |
 
 예전 정답셋(`commerce_cls_eval.jsonl` 72건 등, FDE에서 가져온 것)과 중간 버전(`_v2`)은 이전 실험 재현용으로 남겨 두었습니다.
 평가셋에는 경계 사례, 혼동 사례, 인젝션 문항이 들어 있습니다.
@@ -333,6 +335,21 @@ Agent 채팅의 조회 도구를 [MCP](https://modelcontextprotocol.io) 서버(S
 - 검색되지 않은 조항을 인용한 비율은 모든 변형에서 0%였습니다.
 - holdout(v1)은 A8·A9 선택에, holdout_v2는 A12 선택에 한 번씩 쓰였습니다. 처리안을 다시 튜닝하면 새 holdout을 먼저 만듭니다.
 
+**Agent 채팅** (통과율: 맞는 도구를 맞는 대상으로 부르고, 필요한 사실이 답변에 있고, 금지 도구·문구가 없는 문항의 비율. Claude Code 헤드리스 경로, 3회 평균, 2026-12-22 라벨 기준)
+
+| 버전 | eval (120) | 업무 범위 밖 (eval 중 2문항) | holdout_v2 (50, 2026-12-23 같은 날 측정) |
+|---|---|---|---|
+| v5 (이전 서비스) | 98.6% | 50% | 96.0% (94~98) |
+| v6 (업무 범위 규칙 보강) | 98.3% | 100% (다음 날 재측정에서 코드 요청을 영어로 거절) | 95.3% (92~98) |
+| **v8 (업무 범위 규칙을 도구 표의 한 행으로, 현재 서비스)** | **98.6%** | **100%** | **94.0%** (92~96) |
+| 규칙 기반 (1회) | 52.5% | 0% | 46.0% |
+
+- v8은 전체 통과율을 올린 변경이 아닙니다. v5가 코드 작성·번역·일반 상식 요청에 내용을 답하던 문제를 고친 것입니다. holdout_v2 점수는 세 버전 중 가장 낮지만 차이(v5와 150건 중 3건)가 반복 실행 편차 안입니다.
+- v6는 코드 요청을 거절할 때 영어로 답했고(12회 중 12회), "항상 한국어로" 규칙을 더한 v7도 12회 중 6회가 영어였습니다. v8은 범위 밖 질문 4종 24회 모두 한국어로 거절했습니다.
+- 같은 v6 프롬프트가 12-22에는 97.3%, 12-23에는 95.3%였습니다. 날짜가 다른 점수는 직접 비교하지 않습니다. eval 열의 v5·v6는 12-22, v8은 12-23에 측정한 값입니다.
+- v8의 eval 오답은 화면 정보만 보고 `get_item` 조회를 건너뛴 경우(답은 맞음)가 대부분입니다.
+- holdout_v2는 v5·v6·v8 비교에 쓰였습니다. 채팅을 다시 튜닝하면 새 holdout을 먼저 만듭니다. 실제 API 경로로는 아직 측정하지 않았습니다.
+
 ### 규칙 기반 대체 분석기 (API 키가 없거나 호출이 실패할 때)
 
 | 과제 | 데이터 | 결과 |
@@ -340,6 +357,7 @@ Agent 채팅의 조회 도구를 [MCP](https://modelcontextprotocol.io) 서버(S
 | 분류 | cls eval / holdout (72 / 35, 이전 정답셋) | 정확도 56.9% / 54.3% |
 | 채점 | score eval_v2 / holdout_v2 (200 / 100) | 4항목 전부 일치 14.0% / 15.0%, 합계 MAE 2.29 / 2.55 |
 | 정보 추출 | extract eval / holdout (200 / 100) | all_exact 27.0% / 27.0% |
+| Agent 채팅 | chat eval / holdout_v2 (120 / 50) | 통과율 52.5% / 46.0% |
 
 대체 분석기는 서비스가 멈추지 않게 하는 용도입니다. 키워드 기반이라 LLM 대비 품질이 크게 낮고 emotion을 특히 낮게 매깁니다(편향 약 -0.8). 이 상태의 우선순위는 참고용으로만 보세요.
 
@@ -375,6 +393,10 @@ backend\.venv\Scripts\python eval\policy_retrieval_eval.py --data eval/data/poli
 backend\.venv\Scripts\python eval\answer_eval.py --transport cli --variant A12 --limit 5 --version smoke-A12 --note "스모크"
 backend\.venv\Scripts\python eval\answer_eval.py --transport cli --variant A12 --runs 3 --judge --version A12 --note "..."
 backend\.venv\Scripts\python eval\answer_eval.py --transport cli --variant A12 --data eval/data/commerce_answer_holdout_v2.jsonl --runs 3 --judge --version A12-holdout_v2 --note "..."
+
+# Agent 채팅 (변형은 eval/chat_variants.py, 생략하면 현재 서비스 v8)
+backend\.venv\Scripts\python eval\chat_eval.py --transport cli --limit 5 --version smoke-chat --note "스모크"
+backend\.venv\Scripts\python eval\chat_eval.py --transport cli --variant v8 --workers 6 --runs 3 --version chat-v8-cli --note "..."
 ```
 
 - 분류·채점 옵션: `--data`, `--limit`, `--workers`(기본 6), `--version`, `--note`, `--analyzer llm|rules`, `--transport api|cli`, `--variant`
@@ -382,6 +404,7 @@ backend\.venv\Scripts\python eval\answer_eval.py --transport cli --variant A12 -
   - 분류·채점: `eval/results/experiments.csv`
   - 정책 검색: `eval/results/policy_experiments.csv`
   - 처리안: `eval/results/answer_experiments.csv`
+  - Agent 채팅: `eval/results/chat_experiments.csv`
 - 평가 실행은 API 비용이 듭니다. 전체 실행 전에 `--limit 5`로 먼저 확인하세요.
 
 ### 처리안 평가
@@ -425,6 +448,6 @@ backend/         check_mcp.py(MCP 연결 확인, LLM 없이)
                  shop.py(주문·정책 도구) · policy_index.py(정책 청킹) · policy_search.py(정책 검색) · db.py(스키마) · seed.py(샘플 데이터)
 backend/policy/  commerce_policy.md(이용정책 원문) · policy_chunks.jsonl(청크, 자동 생성)
 eval/            cls_eval.py · cls_variants.py · score_eval.py · score_variants.py · policy_retrieval_eval.py
-                 extract_eval.py · extract_variants.py · answer_eval.py · answer_variants.py · chat_eval.py · common.py · cli_transport.py · data/(정답셋·라벨 기준) · results/(실험 결과)
+                 extract_eval.py · extract_variants.py · answer_eval.py · answer_variants.py · chat_eval.py · chat_variants.py · common.py · cli_transport.py · data/(정답셋·라벨 기준) · results/(실험 결과)
 frontend/src/    App.jsx · main.jsx · styles.css
 ```
